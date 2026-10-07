@@ -134,6 +134,14 @@ The universal API is provided by `org.futoin.api` module, which is a dependency
 of this Reference Implementation.
 
 ```java
+// Universal API
+import org.futoin.api.AsyncSteps;
+import org.futoin.api.AsyncTool;
+
+// Reference Implementation
+import org.futoin.ri.asyncsteps.AsyncStepsRI;
+import org.futoin.ri.asyncsteps.AsyncToolRI;
+
 class Examples {
     boolean WITH_EXCEPTIONS = true;
 
