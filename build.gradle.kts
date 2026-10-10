@@ -3,7 +3,7 @@ plugins {
     signing
     jacoco
     id("java-library")
-    id("com.diffplug.spotless") version "8.10.3" apply false
+    id("com.diffplug.spotless") version "8.10.4" apply false
     id("com.github.spotbugs") version "6.5.12" apply false
     id("com.vanniktech.maven.publish") version "0.37.0" apply false
     id("com.cleanroommc.conventions.benchmarking") version "1.1.9" apply false
@@ -38,9 +38,9 @@ subprojects {
 
         dependencies {
             if (useFutoinDevAPI) {
-                implementation(project(":api"))
+                api(project(":api"))
             } else {
-                implementation("org.futoin:core-api:1.0.0")
+                api("org.futoin:core-api:1.0.0")
             }
 
             // jUnit 6
@@ -156,6 +156,8 @@ subprojects {
     }
 }
 
-tasks.named<com.github.benmanes.gradle.versions.updates.DependencyUpdatesTask>("dependencyUpdates") {
-  revision = "release"
+if (project == rootProject) {
+    tasks.named<com.github.benmanes.gradle.versions.updates.DependencyUpdatesTask>("dependencyUpdates") {
+        revision = "release"
+    }
 }

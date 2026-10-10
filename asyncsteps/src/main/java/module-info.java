@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-/** FutoIn Core AsyncSteps Reference Implemetnation for Java */
+/** FutoIn Core AsyncSteps Reference Implementation for Java */
 module org.futoin.ri.asyncsteps {
     exports org.futoin.ri.asyncsteps;
 
