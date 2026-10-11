@@ -59,8 +59,7 @@ public final record IfaceSpecRI(
      * @param major major semantic part
      * @param minor minor semantic part
      */
-    public static final record Version(String text, int major, int minor)
-            implements IfaceSpec.Version {}
+    public static final record Version(String text, int major, int minor) implements IfaceSpec.Version {}
 
     /**
      * IfaceSpec.Type Reference Implementation
@@ -173,8 +172,7 @@ public final record IfaceSpecRI(
          * @param optional see IfaceSpec.Type.Field.optional()
          * @param desc see IfaceSpec.Type.Field.desc()
          */
-        public static final record Field(
-                int itemOrder, IfaceSpec.Type type, boolean optional, Optional<String> desc)
+        public static final record Field(int itemOrder, IfaceSpec.Type type, boolean optional, Optional<String> desc)
                 implements IfaceSpec.Type.Field {
             public boolean validate(TransitSpec.Value value, List<ValidationError> outErrors) {
                 return false;
@@ -292,10 +290,7 @@ public final record IfaceSpecRI(
          * @param desc see IfaceSpec.Func.Param.desc()
          */
         public static final record Param(
-                int itemOrder,
-                IfaceSpec.Type type,
-                Optional<TransitSpec.Value> defaultValue,
-                Optional<String> desc)
+                int itemOrder, IfaceSpec.Type type, Optional<TransitSpec.Value> defaultValue, Optional<String> desc)
                 implements IfaceSpec.Func.Param {
             /**
              * {@inheritDoc}
@@ -340,23 +335,15 @@ public final record IfaceSpecRI(
      * {@inheritDoc}
      */
     public <T> T traverse(Function<IfaceSpec, T> callback) {
-        Supplier<T> importsTraverse =
-                () ->
-                        imports()
-                                .map(
-                                        imps ->
-                                                imps.stream()
-                                                        .map(imp -> imp.traverse(callback))
-                                                        .filter(r -> (r != null))
-                                                        .findFirst()
-                                                        .orElse(null))
-                                .orElse(null);
+        Supplier<T> importsTraverse = () -> imports()
+                .map(imps -> imps.stream()
+                        .map(imp -> imp.traverse(callback))
+                        .filter(r -> (r != null))
+                        .findFirst()
+                        .orElse(null))
+                .orElse(null);
         return Optional.ofNullable(callback.apply(this))
-                .orElseGet(
-                        () ->
-                                inherit()
-                                        .map(inh -> inh.traverse(callback))
-                                        .orElseGet(importsTraverse));
+                .orElseGet(() -> inherit().map(inh -> inh.traverse(callback)).orElseGet(importsTraverse));
     }
 
     /**
@@ -369,17 +356,15 @@ public final record IfaceSpecRI(
             return Optional.of(builtinType);
         }
 
-        return Optional.ofNullable(
-                this.<IfaceSpec.Type>traverse(
-                        (spec) -> spec.types().map(types -> types.get(typeName)).orElse(null)));
+        return Optional.ofNullable(this.<IfaceSpec.Type>traverse(
+                (spec) -> spec.types().map(types -> types.get(typeName)).orElse(null)));
     }
 
     /**
      * {@inheritDoc}
      */
     public Optional<IfaceSpec.Func> lookupFunc(String funcName) {
-        return Optional.ofNullable(
-                this.<IfaceSpec.Func>traverse(
-                        (spec) -> spec.funcs().map(funcs -> funcs.get(funcName)).orElse(null)));
+        return Optional.ofNullable(this.<IfaceSpec.Func>traverse(
+                (spec) -> spec.funcs().map(funcs -> funcs.get(funcName)).orElse(null)));
     }
 }

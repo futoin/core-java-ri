@@ -31,10 +31,10 @@ import tools.jackson.core.json.JsonFactory;
 import tools.jackson.core.util.JsonRecyclerPools;
 
 class SpecParserRITest {
-    final JsonFactory jsonFactory =
-            JsonFactory.builder().recyclerPool(JsonRecyclerPools.nonRecyclingPool()).build();
-    final SpecParser parser =
-            new SpecParserRI(jsonFactory, (ifacever, loaderErrors) -> mockIfaceSpec(ifacever));
+    final JsonFactory jsonFactory = JsonFactory.builder()
+            .recyclerPool(JsonRecyclerPools.nonRecyclingPool())
+            .build();
+    final SpecParser parser = new SpecParserRI(jsonFactory, (ifacever, loaderErrors) -> mockIfaceSpec(ifacever));
 
     IfaceSpec mockIfaceSpec(String ifacever) {
         var parts = ifacever.split(":");
@@ -62,9 +62,7 @@ class SpecParserRITest {
     @Test
     void complexTest() {
         var outErrors = new ArrayList<ValidationError>();
-        var ifaceSpec =
-                parser.parse(
-                        """
+        var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
             "version": "1.23",
@@ -224,8 +222,7 @@ class SpecParserRITest {
                 "BinaryData"
             ]
         }
-        """,
-                        outErrors);
+        """, outErrors);
 
         outErrors.forEach(ve -> System.err.println(ve.getErrorInfo()));
 
@@ -234,7 +231,8 @@ class SpecParserRITest {
 
         assertEquals(1, ifaceSpec.version().major());
         assertEquals(23, ifaceSpec.version().minor());
-        assertThat(ifaceSpec.ftn3rev()).hasValueSatisfying(v -> assertThat(v.text()).isEqualTo("1.9"));
+        assertThat(ifaceSpec.ftn3rev())
+                .hasValueSatisfying(v -> assertThat(v.text()).isEqualTo("1.9"));
         assertThat(ifaceSpec.types()).hasValueSatisfying(map -> {
             assertThat(map).hasSize(10);
             assertThat(map.get("CustomInteger").min().get()).isEqualTo(1);
@@ -246,7 +244,12 @@ class SpecParserRITest {
             assertThat(map.get("CustomArray").minlen().get()).isEqualTo(1);
             assertThat(map.get("CustomArray").maxlen().get()).isEqualTo(20);
             assertThat(map.get("CustomArray").elemtype().get()).isSameAs(map.get("CustomAlias"));
-            assertThat(map.get("CustomMapFields").fields().get().get("details_field").optional()).isTrue();
+            assertThat(map.get("CustomMapFields")
+                            .fields()
+                            .get()
+                            .get("details_field")
+                            .optional())
+                    .isTrue();
             assertThat(map.get("CustomEnum").items().get().get(1)).isInstanceOf(ValueRI.StringValue.class);
         });
         assertThat(ifaceSpec.funcs()).hasValueSatisfying(map -> {
@@ -257,8 +260,20 @@ class SpecParserRITest {
             assertThat(params.get("prm_detail").desc().get()).isEqualTo("Param Desc");
             assertThat(params.get("prm_variant").type().itemName()).isNull();
             assertThat(params.get("default_null").defaultValue().get()).isInstanceOf(ValueRI.NullValue.class);
-            assertThat(params.get("default_null").type().variation().get().get(0).itemName()).isEqualTo("CustomInteger");
-            assertThat(params.get("default_null").type().variation().get().get(1).itemName()).isEqualTo("CustomString");
+            assertThat(params.get("default_null")
+                            .type()
+                            .variation()
+                            .get()
+                            .get(0)
+                            .itemName())
+                    .isEqualTo("CustomInteger");
+            assertThat(params.get("default_null")
+                            .type()
+                            .variation()
+                            .get()
+                            .get(1)
+                            .itemName())
+                    .isEqualTo("CustomString");
             assertThat(params.get("default_false").defaultValue()).hasValueSatisfying(v -> {
                 assertThat(v).isInstanceOf(ValueRI.BoolValue.class);
                 assertThat(v.asBool()).isFalse();
@@ -302,110 +317,82 @@ class SpecParserRITest {
             assertThat(map.get("customFunc").seclvl().get()).isEqualTo("SomeLevel");
             assertThat(map.get("customFunc").rawupload()).isTrue();
             assertThat(map.get("customFunc").desc().get()).isEqualTo("Func Desc");
-            assertThat(map.get("rawResultFunc").maxrspsize().get()).isEqualTo(2 * 1024 *1024);
+            assertThat(map.get("rawResultFunc").maxrspsize().get()).isEqualTo(2 * 1024 * 1024);
             assertThat(map.get("rawResultFunc").rawupload()).isFalse();
             assertThat(map.get("rawResultFunc").rawresult()).isTrue();
             assertThat(map.get("rawResultFunc").heavy()).isTrue();
         });
         assertThat(ifaceSpec.inherit())
                 .hasValueSatisfying(spec -> assertThat(spec.iface()).isEqualTo("com.example.base"));
-        assertThat(ifaceSpec.imports()).hasValueSatisfying(list -> assertThat(list).hasSize(2));
-        assertThat(ifaceSpec.desc())
-                .hasValueSatisfying(str -> assertThat(str).isEqualTo("Test Desc"));
+        assertThat(ifaceSpec.imports())
+                .hasValueSatisfying(list -> assertThat(list).hasSize(2));
+        assertThat(ifaceSpec.desc()).hasValueSatisfying(str -> assertThat(str).isEqualTo("Test Desc"));
         assertThat(ifaceSpec.requires())
-                .hasValueSatisfying(
-                        map -> assertThat(map).hasSize(2).contains("SecureChannel", "BinaryData"));
+                .hasValueSatisfying(map -> assertThat(map).hasSize(2).contains("SecureChannel", "BinaryData"));
 
         // Test frozen
         // ---
-        assertThrows(
-                UnsupportedOperationException.class,
-                () -> {
-                    ifaceSpec.types().get().put("fail", null);
-                });
-        assertThrows(
-                UnsupportedOperationException.class,
-                () -> {
-                    ifaceSpec.funcs().get().put("fail", null);
-                });
-        assertThrows(
-                UnsupportedOperationException.class,
-                () -> {
-                    ifaceSpec.imports().get().add(ifaceSpec);
-                });
-        assertThrows(
-                UnsupportedOperationException.class,
-                () -> {
-                    ifaceSpec.requires().get().add("fail");
-                });
-        assertThrows(
-                UnsupportedOperationException.class,
-                () -> {
-                    var type = ifaceSpec.types().get().get("CustomVariant");
-                    type.variation().get().add(type);
-                });
-        assertThrows(
-                UnsupportedOperationException.class,
-                () -> {
-                    var type = ifaceSpec.types().get().get("CustomMapElements");
-                    type.elemtype().get().variation().get().add(type);
-                });
-        assertThrows(
-                UnsupportedOperationException.class,
-                () -> {
-                    var type = ifaceSpec.types().get().get("CustomMapFields");
-                    type.fields().get().get("variant_field").type().variation().get().add(type);
-                });
-        assertThrows(
-                UnsupportedOperationException.class,
-                () -> {
-                    var type = ifaceSpec.types().get().get("CustomEnum");
-                    type.items().get().add(new ValueRI.IntValue(123));
-                });
-        assertThrows(
-                UnsupportedOperationException.class,
-                () -> {
-                    ifaceSpec.funcs().get().get("customFunc").params().get().put("fail", null);
-                });
-        assertThrows(
-                UnsupportedOperationException.class,
-                () -> {
-                    ifaceSpec.funcs().get().get("customFunc").results().get().put("fail", null);
-                });
-        assertThrows(
-                UnsupportedOperationException.class,
-                () -> {
-                    ifaceSpec
-                            .funcs()
-                            .get()
-                            .get("customFunc")
-                            .results()
-                            .get()
-                            .get("res_variant")
-                            .type()
-                            .variation()
-                            .get()
-                            .add(null);
-                });
-        assertThrows(
-                UnsupportedOperationException.class,
-                () -> {
-                    ifaceSpec.funcs().get().get("customFunc").throwsList().get().add("fail");
-                });
+        assertThrows(UnsupportedOperationException.class, () -> {
+            ifaceSpec.types().get().put("fail", null);
+        });
+        assertThrows(UnsupportedOperationException.class, () -> {
+            ifaceSpec.funcs().get().put("fail", null);
+        });
+        assertThrows(UnsupportedOperationException.class, () -> {
+            ifaceSpec.imports().get().add(ifaceSpec);
+        });
+        assertThrows(UnsupportedOperationException.class, () -> {
+            ifaceSpec.requires().get().add("fail");
+        });
+        assertThrows(UnsupportedOperationException.class, () -> {
+            var type = ifaceSpec.types().get().get("CustomVariant");
+            type.variation().get().add(type);
+        });
+        assertThrows(UnsupportedOperationException.class, () -> {
+            var type = ifaceSpec.types().get().get("CustomMapElements");
+            type.elemtype().get().variation().get().add(type);
+        });
+        assertThrows(UnsupportedOperationException.class, () -> {
+            var type = ifaceSpec.types().get().get("CustomMapFields");
+            type.fields().get().get("variant_field").type().variation().get().add(type);
+        });
+        assertThrows(UnsupportedOperationException.class, () -> {
+            var type = ifaceSpec.types().get().get("CustomEnum");
+            type.items().get().add(new ValueRI.IntValue(123));
+        });
+        assertThrows(UnsupportedOperationException.class, () -> {
+            ifaceSpec.funcs().get().get("customFunc").params().get().put("fail", null);
+        });
+        assertThrows(UnsupportedOperationException.class, () -> {
+            ifaceSpec.funcs().get().get("customFunc").results().get().put("fail", null);
+        });
+        assertThrows(UnsupportedOperationException.class, () -> {
+            ifaceSpec
+                    .funcs()
+                    .get()
+                    .get("customFunc")
+                    .results()
+                    .get()
+                    .get("res_variant")
+                    .type()
+                    .variation()
+                    .get()
+                    .add(null);
+        });
+        assertThrows(UnsupportedOperationException.class, () -> {
+            ifaceSpec.funcs().get().get("customFunc").throwsList().get().add("fail");
+        });
     }
 
     @Test
     void invalidIfaceIdentifier() {
         var outErrors = new ArrayList<ValidationError>();
-        var ifaceSpec =
-                parser.parse(
-                        """
+        var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.Test",
             "version": "1.23"
         }
-        """,
-                        outErrors);
+        """, outErrors);
 
         assertFalse(outErrors.isEmpty());
         assertEquals(
@@ -416,15 +403,12 @@ class SpecParserRITest {
     @Test
     void invalidIfaceTypes() {
         var outErrors = new ArrayList<ValidationError>();
-        var ifaceSpec =
-                parser.parse(
-                        """
+        var ifaceSpec = parser.parse("""
         {
             "iface": [ "com.example.Test" ],
             "version": [ "1.23" ]
         }
-        """,
-                        outErrors);
+        """, outErrors);
 
         assertFalse(outErrors.isEmpty());
         assertEquals("spec: prop 'iface' is not string", outErrors.get(0).getErrorInfo());
@@ -435,15 +419,12 @@ class SpecParserRITest {
     @Test
     void invalidVersion() {
         var outErrors = new ArrayList<ValidationError>();
-        var ifaceSpec =
-                parser.parse(
-                        """
+        var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
             "version": "1.23.1"
         }
-        """,
-                        outErrors);
+        """, outErrors);
 
         assertFalse(outErrors.isEmpty());
         assertEquals("spec: invalid iface 'version': '1.23.1'", outErrors.get(0).getErrorInfo());
@@ -453,16 +434,13 @@ class SpecParserRITest {
     @Test
     void invalidFtn3Rev() {
         var outErrors = new ArrayList<ValidationError>();
-        var ifaceSpec =
-                parser.parse(
-                        """
+        var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
             "version": "1.23",
             "ftn3rev": "1"
         }
-        """,
-                        outErrors);
+        """, outErrors);
 
         assertFalse(outErrors.isEmpty());
         assertEquals("spec: invalid iface 'ftn3rev': '1'", outErrors.get(0).getErrorInfo());
@@ -472,16 +450,13 @@ class SpecParserRITest {
     @Test
     void invalidTypes() {
         var outErrors = new ArrayList<ValidationError>();
-        var ifaceSpec =
-                parser.parse(
-                        """
+        var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
             "version": "1.23",
             "types": []
         }
-        """,
-                        outErrors);
+        """, outErrors);
 
         assertFalse(outErrors.isEmpty());
         assertEquals("spec: 'types' is not object", outErrors.get(0).getErrorInfo());
@@ -491,16 +466,13 @@ class SpecParserRITest {
     @Test
     void invalidFuncs() {
         var outErrors = new ArrayList<ValidationError>();
-        var ifaceSpec =
-                parser.parse(
-                        """
+        var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
             "version": "1.23",
             "funcs": []
         }
-        """,
-                        outErrors);
+        """, outErrors);
 
         assertFalse(outErrors.isEmpty());
         assertEquals("spec: 'funcs' is not object", outErrors.get(0).getErrorInfo());
@@ -510,16 +482,13 @@ class SpecParserRITest {
     @Test
     void invalidInherit() {
         var outErrors = new ArrayList<ValidationError>();
-        var ifaceSpec =
-                parser.parse(
-                        """
+        var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
             "version": "1.23",
             "inherit": []
         }
-        """,
-                        outErrors);
+        """, outErrors);
 
         assertFalse(outErrors.isEmpty());
         assertEquals("spec: prop 'inherit' is not string", outErrors.get(0).getErrorInfo());
@@ -529,36 +498,31 @@ class SpecParserRITest {
     @Test
     void unknownInherit() {
         var outErrors = new ArrayList<ValidationError>();
-        var ifaceSpec =
-                parser.parse(
-                        """
+        var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
             "version": "1.23",
             "inherit": "missing:1.0"
         }
-        """,
-                        outErrors);
+        """, outErrors);
 
         assertFalse(outErrors.isEmpty());
         assertEquals(
-                "spec: Failed to load spec parent:'missing:1.0'", outErrors.get(0).getErrorInfo());
+                "spec: Failed to load spec parent:'missing:1.0'",
+                outErrors.get(0).getErrorInfo());
         assertNull(ifaceSpec);
     }
 
     @Test
     void invalidImports() {
         var outErrors = new ArrayList<ValidationError>();
-        var ifaceSpec =
-                parser.parse(
-                        """
+        var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
             "version": "1.23",
             "imports": "missing:1.0"
         }
-        """,
-                        outErrors);
+        """, outErrors);
 
         assertFalse(outErrors.isEmpty());
         assertEquals("spec: 'imports' is not array", outErrors.get(0).getErrorInfo());
@@ -568,16 +532,13 @@ class SpecParserRITest {
     @Test
     void invalidImportsNested() {
         var outErrors = new ArrayList<ValidationError>();
-        var ifaceSpec =
-                parser.parse(
-                        """
+        var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
             "version": "1.23",
             "imports": [123]
         }
-        """,
-                        outErrors);
+        """, outErrors);
 
         assertFalse(outErrors.isEmpty());
         assertEquals("spec: prop 'imports' item is not string", outErrors.get(0).getErrorInfo());
@@ -587,36 +548,31 @@ class SpecParserRITest {
     @Test
     void missingImports() {
         var outErrors = new ArrayList<ValidationError>();
-        var ifaceSpec =
-                parser.parse(
-                        """
+        var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
             "version": "1.23",
             "imports": [ "missing:1.0" ]
         }
-        """,
-                        outErrors);
+        """, outErrors);
 
         assertFalse(outErrors.isEmpty());
         assertEquals(
-                "spec: Failed to load spec import:'missing:1.0'", outErrors.get(0).getErrorInfo());
+                "spec: Failed to load spec import:'missing:1.0'",
+                outErrors.get(0).getErrorInfo());
         assertNull(ifaceSpec);
     }
 
     @Test
     void invalidRequires() {
         var outErrors = new ArrayList<ValidationError>();
-        var ifaceSpec =
-                parser.parse(
-                        """
+        var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
             "version": "1.23",
             "requires": "Invalid"
         }
-        """,
-                        outErrors);
+        """, outErrors);
 
         assertFalse(outErrors.isEmpty());
         assertEquals("spec: 'requires' is not array", outErrors.get(0).getErrorInfo());
@@ -626,55 +582,48 @@ class SpecParserRITest {
     @Test
     void invalidRequiresNested() {
         var outErrors = new ArrayList<ValidationError>();
-        var ifaceSpec =
-                parser.parse(
-                        """
+        var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
             "version": "1.23",
             "requires": [ 123 ]
         }
-        """,
-                        outErrors);
+        """, outErrors);
 
         assertFalse(outErrors.isEmpty());
-        assertEquals("spec: prop 'requires' item is not string", outErrors.get(0).getErrorInfo());
+        assertEquals(
+                "spec: prop 'requires' item is not string", outErrors.get(0).getErrorInfo());
         assertNull(ifaceSpec);
     }
 
     @Test
     void duplicateRequires() {
         var outErrors = new ArrayList<ValidationError>();
-        var ifaceSpec =
-                parser.parse(
-                        """
+        var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
             "version": "1.23",
             "requires": [ "SecureChannel", "SecureChannel" ]
         }
-        """,
-                        outErrors);
+        """, outErrors);
 
         assertFalse(outErrors.isEmpty());
         assertEquals(
-                "spec: duplicate 'requires' item: 'SecureChannel'", outErrors.get(0).getErrorInfo());
+                "spec: duplicate 'requires' item: 'SecureChannel'",
+                outErrors.get(0).getErrorInfo());
         assertNull(ifaceSpec);
     }
 
     @Test
     void unknownKey() {
         var outErrors = new ArrayList<ValidationError>();
-        var ifaceSpec =
-                parser.parse(
-                        """
+        var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
             "version": "1.23",
             "wrong_key": [ "SecureChannel", "SecureChannel" ]
         }
-        """,
-                        outErrors);
+        """, outErrors);
 
         assertFalse(outErrors.isEmpty());
         assertEquals(
@@ -685,17 +634,14 @@ class SpecParserRITest {
     @Test
     void emptyTypesFuncs() {
         var outErrors = new ArrayList<ValidationError>();
-        var ifaceSpec =
-                parser.parse(
-                        """
+        var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
             "version": "1.23",
             "funcs": {},
             "types": {}
         }
-        """,
-                        outErrors);
+        """, outErrors);
 
         assertFalse(outErrors.isEmpty());
         assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray())
@@ -706,9 +652,7 @@ class SpecParserRITest {
     @Test
     void wrongAttributeTypes() {
         var outErrors = new ArrayList<ValidationError>();
-        var ifaceSpec =
-                parser.parse(
-                        """
+        var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
             "version": "1.23",
@@ -733,29 +677,24 @@ class SpecParserRITest {
                 }
             }
         }
-        """,
-                        outErrors);
+        """, outErrors);
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray())
-                .isEqualTo(
-                        new String[] {
-                            "spec:funcs[f1]: prop 'maxreqsize' is not string",
-                            "spec:funcs[f2]: prop 'maxrspsize' has invalid format",
-                            "spec:funcs[f2]: prop 'heavy' can be set only to 'true'",
-                            "spec:funcs[f2]: Unknown FTN3 func property: 'unknown_key'",
-                            "spec:types[T1]: unsupported value for 'min'",
-                            "spec:types[T2]: unsupported value for 'minlen'"
-                        });
+        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray()).isEqualTo(new String[] {
+            "spec:funcs[f1]: prop 'maxreqsize' is not string",
+            "spec:funcs[f2]: prop 'maxrspsize' has invalid format",
+            "spec:funcs[f2]: prop 'heavy' can be set only to 'true'",
+            "spec:funcs[f2]: Unknown FTN3 func property: 'unknown_key'",
+            "spec:types[T1]: unsupported value for 'min'",
+            "spec:types[T2]: unsupported value for 'minlen'"
+        });
         assertNull(ifaceSpec);
     }
 
     @Test
     void wrongTypesCases() {
         var outErrors = new ArrayList<ValidationError>();
-        var ifaceSpec =
-                parser.parse(
-                        """
+        var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
             "version": "1.23",
@@ -789,38 +728,33 @@ class SpecParserRITest {
                 }
             }
         }
-        """,
-                        outErrors);
+        """, outErrors);
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray())
-                .isEqualTo(
-                        new String[] {
-                            "spec:types[t1]: invalid type name: 't1'",
-                            "spec:types[T2]: prop 'type variation in type alias' item is not string",
-                            "spec:types[T2]: type variation is empty",
-                            "spec:types[T3]: type in variation duplicate: 'integer'",
-                            "spec:types[T4]: prop 'type' is not string",
-                            "spec:types[T4]: 'type' attribute is required",
-                            "spec:types[T5]:fields[F1]: invalid field name: 'F1'",
-                            "spec:types[T5]:fields[F1]: field type is undefined",
-                            "spec:types[T5]:fields[f2]: unknown FTN3 type field property: 'unknown_key'",
-                            "spec:types[T5]: invalid 'items' value",
-                            "spec:types[T5]: invalid 'items' value",
-                            "spec:types[T6]: prop 'fields' is empty",
-                            "spec:types[T6]: 'items' is empty",
-                            "spec:types[T7]: 'items' is not array",
-                            "spec:types[T7]: Unknown FTN3 type property: 'unknown_key'"
-                        });
+        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray()).isEqualTo(new String[] {
+            "spec:types[t1]: invalid type name: 't1'",
+            "spec:types[T2]: prop 'type variation in type alias' item is not string",
+            "spec:types[T2]: type variation is empty",
+            "spec:types[T3]: type in variation duplicate: 'integer'",
+            "spec:types[T4]: prop 'type' is not string",
+            "spec:types[T4]: 'type' attribute is required",
+            "spec:types[T5]:fields[F1]: invalid field name: 'F1'",
+            "spec:types[T5]:fields[F1]: field type is undefined",
+            "spec:types[T5]:fields[f2]: unknown FTN3 type field property: 'unknown_key'",
+            "spec:types[T5]: invalid 'items' value",
+            "spec:types[T5]: invalid 'items' value",
+            "spec:types[T6]: prop 'fields' is empty",
+            "spec:types[T6]: 'items' is empty",
+            "spec:types[T7]: 'items' is not array",
+            "spec:types[T7]: Unknown FTN3 type property: 'unknown_key'"
+        });
         assertNull(ifaceSpec);
     }
 
     @Test
     void wrongFuncsCases() {
         var outErrors = new ArrayList<ValidationError>();
-        var ifaceSpec =
-                parser.parse(
-                        """
+        var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
             "version": "1.23",
@@ -851,47 +785,37 @@ class SpecParserRITest {
                 }
             }
         }
-        """,
-                        outErrors);
+        """, outErrors);
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray())
-                .isEqualTo(
-                        new String[] {
-                            "spec:funcs[F1]: invalid func name: 'F1'",
-                            "spec:funcs[F1]:params[P1]: invalid param name: 'P1'",
-                            "spec:funcs[F1]:params[P1]: unknown FTN3 func param property: 'unknown_key'",
-                            "spec:funcs[F1]:params[P1]: param type is undefined",
-                            "spec:funcs[F1]: prop 'params' is empty",
-                            "spec:funcs[F1]: prop 'results' has invalid format",
-                            "spec:funcs[f2]:results[R1]: invalid result name: 'R1'",
-                            "spec:funcs[f2]:results[r2]: unknown FTN3 func result property: 'unknown_key'",
-                            "spec:funcs[f2]:results[r2]: result type is undefined",
-                            "spec:funcs[f2]: prop 'throws' item is not string",
-                            "spec:funcs[f2]: prop 'throws' is empty",
-                            "spec:funcs[f3]: prop 'results' is empty",
-                            "spec:funcs[f3]: duplicate 'throws' item: 'Error'"
-                        });
+        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray()).isEqualTo(new String[] {
+            "spec:funcs[F1]: invalid func name: 'F1'",
+            "spec:funcs[F1]:params[P1]: invalid param name: 'P1'",
+            "spec:funcs[F1]:params[P1]: unknown FTN3 func param property: 'unknown_key'",
+            "spec:funcs[F1]:params[P1]: param type is undefined",
+            "spec:funcs[F1]: prop 'params' is empty",
+            "spec:funcs[F1]: prop 'results' has invalid format",
+            "spec:funcs[f2]:results[R1]: invalid result name: 'R1'",
+            "spec:funcs[f2]:results[r2]: unknown FTN3 func result property: 'unknown_key'",
+            "spec:funcs[f2]:results[r2]: result type is undefined",
+            "spec:funcs[f2]: prop 'throws' item is not string",
+            "spec:funcs[f2]: prop 'throws' is empty",
+            "spec:funcs[f3]: prop 'results' is empty",
+            "spec:funcs[f3]: duplicate 'throws' item: 'Error'"
+        });
         assertNull(ifaceSpec);
     }
 
     @Test
     void assertToken() {
         var outErrors = new ArrayList<ValidationError>();
-        assertThrows(
-                ValidationError.class,
-                () -> {
-                    parser.parse(
-                            """
+        assertThrows(ValidationError.class, () -> {
+            parser.parse("""
                     []
-                    """,
-                            outErrors);
-                });
-        assertThrows(
-                ValidationError.class,
-                () -> {
-                    parser.parse(
-                            """
+                    """, outErrors);
+        });
+        assertThrows(ValidationError.class, () -> {
+            parser.parse("""
                     {
                         "types": {
                             "T1": {
@@ -899,27 +823,19 @@ class SpecParserRITest {
                             }
                         }
                     }
-                    """,
-                            outErrors);
-                });
-        assertThrows(
-                ValidationError.class,
-                () -> {
-                    parser.parse(
-                            """
+                    """, outErrors);
+        });
+        assertThrows(ValidationError.class, () -> {
+            parser.parse("""
                     {
                         "funcs": {
                             "f1": []
                         }
                     }
-                    """,
-                            outErrors);
-                });
-        assertThrows(
-                ValidationError.class,
-                () -> {
-                    parser.parse(
-                            """
+                    """, outErrors);
+        });
+        assertThrows(ValidationError.class, () -> {
+            parser.parse("""
                     {
                         "funcs": {
                             "f1": {
@@ -927,14 +843,10 @@ class SpecParserRITest {
                             }
                         }
                     }
-                    """,
-                            outErrors);
-                });
-        assertThrows(
-                ValidationError.class,
-                () -> {
-                    parser.parse(
-                            """
+                    """, outErrors);
+        });
+        assertThrows(ValidationError.class, () -> {
+            parser.parse("""
                     {
                         "funcs": {
                             "f1": {
@@ -942,28 +854,23 @@ class SpecParserRITest {
                             }
                         }
                     }
-                    """,
-                            outErrors);
-                });
+                    """, outErrors);
+        });
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray())
-                .isEqualTo(
-                        new String[] {
-                            "spec: missing start",
-                            "spec:types[T1]: prop 'fields' is not object",
-                            "spec:spec:funcs[f1]: func definition is not object",
-                            "spec:spec:spec:funcs[f1]: prop 'params' is not object",
-                            "spec:spec:spec:spec:funcs[f1]: prop 'throws' is not array"
-                        });
+        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray()).isEqualTo(new String[] {
+            "spec: missing start",
+            "spec:types[T1]: prop 'fields' is not object",
+            "spec:spec:funcs[f1]: func definition is not object",
+            "spec:spec:spec:funcs[f1]: prop 'params' is not object",
+            "spec:spec:spec:spec:funcs[f1]: prop 'throws' is not array"
+        });
     }
 
     @Test
     void typesHydration() {
         var outErrors = new ArrayList<ValidationError>();
-        var ifaceSpec =
-                parser.parse(
-                        """
+        var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
             "version": "1.23",
@@ -975,17 +882,14 @@ class SpecParserRITest {
                 "T5": "T4"
             }
         }
-        """,
-                        outErrors);
+        """, outErrors);
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray())
-                .isEqualTo(
-                        new String[] {
-                            "types[T1]: custom type 'T2' must be defined before its reference",
-                            "types[T3]: unknown type 'unknown'",
-                            "types[T4]: custom type 'T5' must be defined before its reference"
-                        });
+        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray()).isEqualTo(new String[] {
+            "types[T1]: custom type 'T2' must be defined before its reference",
+            "types[T3]: unknown type 'unknown'",
+            "types[T4]: custom type 'T5' must be defined before its reference"
+        });
 
         assertNull(ifaceSpec);
     }
@@ -993,23 +897,17 @@ class SpecParserRITest {
     @Test
     void validationFtn3rev2_0() {
         var outErrors = new ArrayList<ValidationError>();
-        var ifaceSpec =
-                parser.parse(
-                        """
+        var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
             "version": "1.23",
             "ftn3rev": "2.0"
         }
-        """,
-                        outErrors);
+        """, outErrors);
 
         assertFalse(outErrors.isEmpty());
         assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray())
-                .isEqualTo(
-                        new String[] {
-                            "spec: unsupported ftn3rev: '2.0'"
-                        });
+                .isEqualTo(new String[] {"spec: unsupported ftn3rev: '2.0'"});
 
         assertNull(ifaceSpec);
     }
@@ -1017,23 +915,17 @@ class SpecParserRITest {
     @Test
     void validationFtn3rev1_999() {
         var outErrors = new ArrayList<ValidationError>();
-        var ifaceSpec =
-                parser.parse(
-                        """
+        var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
             "version": "1.23",
             "ftn3rev": "1.999"
         }
-        """,
-                        outErrors);
+        """, outErrors);
 
         assertFalse(outErrors.isEmpty());
         assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray())
-                .isEqualTo(
-                        new String[] {
-                            "spec: unsupported ftn3rev: '1.999'"
-                        });
+                .isEqualTo(new String[] {"spec: unsupported ftn3rev: '1.999'"});
 
         assertNull(ifaceSpec);
     }
@@ -1041,9 +933,7 @@ class SpecParserRITest {
     @Test
     void validationFailures1_0() {
         var outErrors = new ArrayList<ValidationError>();
-        var ifaceSpec =
-                parser.parse(
-                        """
+        var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
             "version": "1.23",
@@ -1125,49 +1015,46 @@ class SpecParserRITest {
             },
             "requires": [ "MessageSignature", "BiDirectChannel"]
         }
-        """,
-                        outErrors);
+        """, outErrors);
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray())
-                .isEqualTo(
-                        new String[] {
-                            "spec: cannot inherit spec of incompatible ftn3rev: 'com.example.import1:3.1'",
-                            "spec: cannot import spec of incompatible ftn3rev: 'com.example.import2:2.1'",
-                            "spec: cannot import spec of incompatible ftn3rev: 'com.example.import3:1.9999'",
-                            "spec:types[T1]: 'min'/'max' is supported only for 'number' and 'integer'",
-                            "spec:types[T2]: 'min'/'max' is supported only for 'number' and 'integer'",
-                            "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
-                            "spec:types[T4]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
-                            "spec:types[T5]: 'regex' is supported only for 'string'",
-                            "spec:types[T6]: 'map' type can be used only in custom type details",
-                            "spec:types[T6]: 'fields' is supported only for 'map'",
-                            "spec:types[T7]: 'elemtype' is supported only for 'map' and 'array'",
-                            "spec:types[T8]: 'items' is supported only for 'enum' and 'set'",
-                            "spec:types[T9]: 'enum' and 'set' require 'items'",
-                            "spec:types[T10]: 'enum' and 'set' require 'items'",
-                            "spec:types[T11]: 'map' requires 'fields' or 'elemtype'",
-                            "spec: 'data' type can be used only in custom type details",
-                            "spec: 'enum' type can be used only in custom type details",
-                            "spec: 'set' type can be used only in custom type details",
-                            "spec: 'data' binary type requires 'BinaryData' constraint",
-                            "spec: 'data' type requires FTN3 rev 1.9 or above",
-                            "spec: 'maxreqsize'/'maxrspsize' requires FTN3 rev 1.8 or above",
-                            "spec: result type instead of result variables requires FTN3 rev 1.7 or above",
-                            "spec: type variation requires FTN3 rev 1.6 or above",
-                            "spec: 'elemtype' in 'map' requires FTN3 rev 1.6 or above",
-                            "spec: 'enum' type requires FTN3 rev 1.6 or above",
-                            "spec: 'set' type requires FTN3 rev 1.6 or above",
-                            "spec: 'minlen'/'maxlen' for string type requires FTN3 rev 1.5 or above",
-                            "spec: 'seclvl' requires FTN3 rev 1.3 or above",
-                            "spec: 'MessageSignature' constraint requires FTN3 rev 1.2 or above",
-                            "spec: 'ftn3rev' requires FTN3 rev 1.1 or above",
-                            "spec: 'types' requires FTN3 rev 1.1 or above",
-                            "spec: 'imports' requires FTN3 rev 1.1 or above",
-                            "spec: 'any' type requires FTN3 rev 1.1 or above",
-                            "spec: 'BiDirectChannel' constraint requires FTN3 rev 1.1 or above",
-                            "spec: 'heavy' requires FTN3 rev 1.1 or above"
-                        });
+        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray()).isEqualTo(new String[] {
+            "spec: cannot inherit spec of incompatible ftn3rev: 'com.example.import1:3.1'",
+            "spec: cannot import spec of incompatible ftn3rev: 'com.example.import2:2.1'",
+            "spec: cannot import spec of incompatible ftn3rev: 'com.example.import3:1.9999'",
+            "spec:types[T1]: 'min'/'max' is supported only for 'number' and 'integer'",
+            "spec:types[T2]: 'min'/'max' is supported only for 'number' and 'integer'",
+            "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
+            "spec:types[T4]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
+            "spec:types[T5]: 'regex' is supported only for 'string'",
+            "spec:types[T6]: 'map' type can be used only in custom type details",
+            "spec:types[T6]: 'fields' is supported only for 'map'",
+            "spec:types[T7]: 'elemtype' is supported only for 'map' and 'array'",
+            "spec:types[T8]: 'items' is supported only for 'enum' and 'set'",
+            "spec:types[T9]: 'enum' and 'set' require 'items'",
+            "spec:types[T10]: 'enum' and 'set' require 'items'",
+            "spec:types[T11]: 'map' requires 'fields' or 'elemtype'",
+            "spec: 'data' type can be used only in custom type details",
+            "spec: 'enum' type can be used only in custom type details",
+            "spec: 'set' type can be used only in custom type details",
+            "spec: 'data' binary type requires 'BinaryData' constraint",
+            "spec: 'data' type requires FTN3 rev 1.9 or above",
+            "spec: 'maxreqsize'/'maxrspsize' requires FTN3 rev 1.8 or above",
+            "spec: result type instead of result variables requires FTN3 rev 1.7 or above",
+            "spec: type variation requires FTN3 rev 1.6 or above",
+            "spec: 'elemtype' in 'map' requires FTN3 rev 1.6 or above",
+            "spec: 'enum' type requires FTN3 rev 1.6 or above",
+            "spec: 'set' type requires FTN3 rev 1.6 or above",
+            "spec: 'minlen'/'maxlen' for string type requires FTN3 rev 1.5 or above",
+            "spec: 'seclvl' requires FTN3 rev 1.3 or above",
+            "spec: 'MessageSignature' constraint requires FTN3 rev 1.2 or above",
+            "spec: 'ftn3rev' requires FTN3 rev 1.1 or above",
+            "spec: 'types' requires FTN3 rev 1.1 or above",
+            "spec: 'imports' requires FTN3 rev 1.1 or above",
+            "spec: 'any' type requires FTN3 rev 1.1 or above",
+            "spec: 'BiDirectChannel' constraint requires FTN3 rev 1.1 or above",
+            "spec: 'heavy' requires FTN3 rev 1.1 or above"
+        });
 
         assertNull(ifaceSpec);
     }
@@ -1175,9 +1062,7 @@ class SpecParserRITest {
     @Test
     void validationFailures1_0_part2() {
         var outErrors = new ArrayList<ValidationError>();
-        var ifaceSpec =
-                parser.parse(
-                        """
+        var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
             "version": "1.23",
@@ -1193,16 +1078,13 @@ class SpecParserRITest {
             },
             "requires": [ "BinaryData"]
         }
-        """,
-                        outErrors);
+        """, outErrors);
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray())
-                .isEqualTo(
-                        new String[] {
-                            "spec: cannot inherit spec of incompatible ftn3rev: 'com.example.import1:1.999'",
-                            "spec: 'BinaryData' constraint requires FTN3 rev 1.9 or above"
-                        });
+        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray()).isEqualTo(new String[] {
+            "spec: cannot inherit spec of incompatible ftn3rev: 'com.example.import1:1.999'",
+            "spec: 'BinaryData' constraint requires FTN3 rev 1.9 or above"
+        });
 
         assertNull(ifaceSpec);
     }
@@ -1210,9 +1092,7 @@ class SpecParserRITest {
     @Test
     void validationFailures1_0_part3() {
         var outErrors = new ArrayList<ValidationError>();
-        var ifaceSpec =
-                parser.parse(
-                        """
+        var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
             "version": "1.23",
@@ -1226,17 +1106,14 @@ class SpecParserRITest {
                 }
             }
         }
-        """,
-                        outErrors);
+        """, outErrors);
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray())
-                .isEqualTo(
-                        new String[] {
-                            "spec: 'data' type can be used only in custom type details",
-                            "spec: 'data' binary type requires 'BinaryData' constraint",
-                            "spec: 'data' type requires FTN3 rev 1.9 or above"
-                        });
+        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray()).isEqualTo(new String[] {
+            "spec: 'data' type can be used only in custom type details",
+            "spec: 'data' binary type requires 'BinaryData' constraint",
+            "spec: 'data' type requires FTN3 rev 1.9 or above"
+        });
 
         assertNull(ifaceSpec);
     }
@@ -1244,9 +1121,7 @@ class SpecParserRITest {
     @Test
     void validationFailures1_1() {
         var outErrors = new ArrayList<ValidationError>();
-        var ifaceSpec =
-                parser.parse(
-                        """
+        var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
             "version": "1.23",
@@ -1322,40 +1197,37 @@ class SpecParserRITest {
             },
             "requires": [ "MessageSignature", "BiDirectChannel"]
         }
-        """,
-                        outErrors);
+        """, outErrors);
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray())
-                .isEqualTo(
-                        new String[] {
-                            "spec:types[T1]: 'min'/'max' is supported only for 'number' and 'integer'",
-                            "spec:types[T2]: 'min'/'max' is supported only for 'number' and 'integer'",
-                            "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
-                            "spec:types[T4]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
-                            "spec:types[T5]: 'regex' is supported only for 'string'",
-                            "spec:types[T6]: 'map' type can be used only in custom type details",
-                            "spec:types[T6]: 'fields' is supported only for 'map'",
-                            "spec:types[T7]: 'elemtype' is supported only for 'map' and 'array'",
-                            "spec:types[T8]: 'items' is supported only for 'enum' and 'set'",
-                            "spec:types[T9]: 'enum' and 'set' require 'items'",
-                            "spec:types[T10]: 'enum' and 'set' require 'items'",
-                            "spec:types[T11]: 'map' requires 'fields' or 'elemtype'",
-                            "spec: 'data' type can be used only in custom type details",
-                            "spec: 'enum' type can be used only in custom type details",
-                            "spec: 'set' type can be used only in custom type details",
-                            "spec: 'data' binary type requires 'BinaryData' constraint",
-                            "spec: 'data' type requires FTN3 rev 1.9 or above",
-                            "spec: 'maxreqsize'/'maxrspsize' requires FTN3 rev 1.8 or above",
-                            "spec: result type instead of result variables requires FTN3 rev 1.7 or above",
-                            "spec: type variation requires FTN3 rev 1.6 or above",
-                            "spec: 'elemtype' in 'map' requires FTN3 rev 1.6 or above",
-                            "spec: 'enum' type requires FTN3 rev 1.6 or above",
-                            "spec: 'set' type requires FTN3 rev 1.6 or above",
-                            "spec: 'minlen'/'maxlen' for string type requires FTN3 rev 1.5 or above",
-                            "spec: 'seclvl' requires FTN3 rev 1.3 or above",
-                            "spec: 'MessageSignature' constraint requires FTN3 rev 1.2 or above",
-                        });
+        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray()).isEqualTo(new String[] {
+            "spec:types[T1]: 'min'/'max' is supported only for 'number' and 'integer'",
+            "spec:types[T2]: 'min'/'max' is supported only for 'number' and 'integer'",
+            "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
+            "spec:types[T4]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
+            "spec:types[T5]: 'regex' is supported only for 'string'",
+            "spec:types[T6]: 'map' type can be used only in custom type details",
+            "spec:types[T6]: 'fields' is supported only for 'map'",
+            "spec:types[T7]: 'elemtype' is supported only for 'map' and 'array'",
+            "spec:types[T8]: 'items' is supported only for 'enum' and 'set'",
+            "spec:types[T9]: 'enum' and 'set' require 'items'",
+            "spec:types[T10]: 'enum' and 'set' require 'items'",
+            "spec:types[T11]: 'map' requires 'fields' or 'elemtype'",
+            "spec: 'data' type can be used only in custom type details",
+            "spec: 'enum' type can be used only in custom type details",
+            "spec: 'set' type can be used only in custom type details",
+            "spec: 'data' binary type requires 'BinaryData' constraint",
+            "spec: 'data' type requires FTN3 rev 1.9 or above",
+            "spec: 'maxreqsize'/'maxrspsize' requires FTN3 rev 1.8 or above",
+            "spec: result type instead of result variables requires FTN3 rev 1.7 or above",
+            "spec: type variation requires FTN3 rev 1.6 or above",
+            "spec: 'elemtype' in 'map' requires FTN3 rev 1.6 or above",
+            "spec: 'enum' type requires FTN3 rev 1.6 or above",
+            "spec: 'set' type requires FTN3 rev 1.6 or above",
+            "spec: 'minlen'/'maxlen' for string type requires FTN3 rev 1.5 or above",
+            "spec: 'seclvl' requires FTN3 rev 1.3 or above",
+            "spec: 'MessageSignature' constraint requires FTN3 rev 1.2 or above",
+        });
 
         assertNull(ifaceSpec);
     }
@@ -1363,9 +1235,7 @@ class SpecParserRITest {
     @Test
     void validationFailures1_2() {
         var outErrors = new ArrayList<ValidationError>();
-        var ifaceSpec =
-                parser.parse(
-                        """
+        var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
             "version": "1.23",
@@ -1441,39 +1311,36 @@ class SpecParserRITest {
             },
             "requires": [ "MessageSignature", "BiDirectChannel"]
         }
-        """,
-                        outErrors);
+        """, outErrors);
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray())
-                .isEqualTo(
-                        new String[] {
-                            "spec:types[T1]: 'min'/'max' is supported only for 'number' and 'integer'",
-                            "spec:types[T2]: 'min'/'max' is supported only for 'number' and 'integer'",
-                            "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
-                            "spec:types[T4]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
-                            "spec:types[T5]: 'regex' is supported only for 'string'",
-                            "spec:types[T6]: 'map' type can be used only in custom type details",
-                            "spec:types[T6]: 'fields' is supported only for 'map'",
-                            "spec:types[T7]: 'elemtype' is supported only for 'map' and 'array'",
-                            "spec:types[T8]: 'items' is supported only for 'enum' and 'set'",
-                            "spec:types[T9]: 'enum' and 'set' require 'items'",
-                            "spec:types[T10]: 'enum' and 'set' require 'items'",
-                            "spec:types[T11]: 'map' requires 'fields' or 'elemtype'",
-                            "spec: 'data' type can be used only in custom type details",
-                            "spec: 'enum' type can be used only in custom type details",
-                            "spec: 'set' type can be used only in custom type details",
-                            "spec: 'data' binary type requires 'BinaryData' constraint",
-                            "spec: 'data' type requires FTN3 rev 1.9 or above",
-                            "spec: 'maxreqsize'/'maxrspsize' requires FTN3 rev 1.8 or above",
-                            "spec: result type instead of result variables requires FTN3 rev 1.7 or above",
-                            "spec: type variation requires FTN3 rev 1.6 or above",
-                            "spec: 'elemtype' in 'map' requires FTN3 rev 1.6 or above",
-                            "spec: 'enum' type requires FTN3 rev 1.6 or above",
-                            "spec: 'set' type requires FTN3 rev 1.6 or above",
-                            "spec: 'minlen'/'maxlen' for string type requires FTN3 rev 1.5 or above",
-                            "spec: 'seclvl' requires FTN3 rev 1.3 or above",
-                        });
+        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray()).isEqualTo(new String[] {
+            "spec:types[T1]: 'min'/'max' is supported only for 'number' and 'integer'",
+            "spec:types[T2]: 'min'/'max' is supported only for 'number' and 'integer'",
+            "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
+            "spec:types[T4]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
+            "spec:types[T5]: 'regex' is supported only for 'string'",
+            "spec:types[T6]: 'map' type can be used only in custom type details",
+            "spec:types[T6]: 'fields' is supported only for 'map'",
+            "spec:types[T7]: 'elemtype' is supported only for 'map' and 'array'",
+            "spec:types[T8]: 'items' is supported only for 'enum' and 'set'",
+            "spec:types[T9]: 'enum' and 'set' require 'items'",
+            "spec:types[T10]: 'enum' and 'set' require 'items'",
+            "spec:types[T11]: 'map' requires 'fields' or 'elemtype'",
+            "spec: 'data' type can be used only in custom type details",
+            "spec: 'enum' type can be used only in custom type details",
+            "spec: 'set' type can be used only in custom type details",
+            "spec: 'data' binary type requires 'BinaryData' constraint",
+            "spec: 'data' type requires FTN3 rev 1.9 or above",
+            "spec: 'maxreqsize'/'maxrspsize' requires FTN3 rev 1.8 or above",
+            "spec: result type instead of result variables requires FTN3 rev 1.7 or above",
+            "spec: type variation requires FTN3 rev 1.6 or above",
+            "spec: 'elemtype' in 'map' requires FTN3 rev 1.6 or above",
+            "spec: 'enum' type requires FTN3 rev 1.6 or above",
+            "spec: 'set' type requires FTN3 rev 1.6 or above",
+            "spec: 'minlen'/'maxlen' for string type requires FTN3 rev 1.5 or above",
+            "spec: 'seclvl' requires FTN3 rev 1.3 or above",
+        });
 
         assertNull(ifaceSpec);
     }
@@ -1481,9 +1348,7 @@ class SpecParserRITest {
     @Test
     void validationFailures1_3() {
         var outErrors = new ArrayList<ValidationError>();
-        var ifaceSpec =
-                parser.parse(
-                        """
+        var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
             "version": "1.23",
@@ -1559,38 +1424,35 @@ class SpecParserRITest {
             },
             "requires": [ "MessageSignature", "BiDirectChannel"]
         }
-        """,
-                        outErrors);
+        """, outErrors);
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray())
-                .isEqualTo(
-                        new String[] {
-                            "spec:types[T1]: 'min'/'max' is supported only for 'number' and 'integer'",
-                            "spec:types[T2]: 'min'/'max' is supported only for 'number' and 'integer'",
-                            "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
-                            "spec:types[T4]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
-                            "spec:types[T5]: 'regex' is supported only for 'string'",
-                            "spec:types[T6]: 'map' type can be used only in custom type details",
-                            "spec:types[T6]: 'fields' is supported only for 'map'",
-                            "spec:types[T7]: 'elemtype' is supported only for 'map' and 'array'",
-                            "spec:types[T8]: 'items' is supported only for 'enum' and 'set'",
-                            "spec:types[T9]: 'enum' and 'set' require 'items'",
-                            "spec:types[T10]: 'enum' and 'set' require 'items'",
-                            "spec:types[T11]: 'map' requires 'fields' or 'elemtype'",
-                            "spec: 'data' type can be used only in custom type details",
-                            "spec: 'enum' type can be used only in custom type details",
-                            "spec: 'set' type can be used only in custom type details",
-                            "spec: 'data' binary type requires 'BinaryData' constraint",
-                            "spec: 'data' type requires FTN3 rev 1.9 or above",
-                            "spec: 'maxreqsize'/'maxrspsize' requires FTN3 rev 1.8 or above",
-                            "spec: result type instead of result variables requires FTN3 rev 1.7 or above",
-                            "spec: type variation requires FTN3 rev 1.6 or above",
-                            "spec: 'elemtype' in 'map' requires FTN3 rev 1.6 or above",
-                            "spec: 'enum' type requires FTN3 rev 1.6 or above",
-                            "spec: 'set' type requires FTN3 rev 1.6 or above",
-                            "spec: 'minlen'/'maxlen' for string type requires FTN3 rev 1.5 or above",
-                        });
+        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray()).isEqualTo(new String[] {
+            "spec:types[T1]: 'min'/'max' is supported only for 'number' and 'integer'",
+            "spec:types[T2]: 'min'/'max' is supported only for 'number' and 'integer'",
+            "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
+            "spec:types[T4]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
+            "spec:types[T5]: 'regex' is supported only for 'string'",
+            "spec:types[T6]: 'map' type can be used only in custom type details",
+            "spec:types[T6]: 'fields' is supported only for 'map'",
+            "spec:types[T7]: 'elemtype' is supported only for 'map' and 'array'",
+            "spec:types[T8]: 'items' is supported only for 'enum' and 'set'",
+            "spec:types[T9]: 'enum' and 'set' require 'items'",
+            "spec:types[T10]: 'enum' and 'set' require 'items'",
+            "spec:types[T11]: 'map' requires 'fields' or 'elemtype'",
+            "spec: 'data' type can be used only in custom type details",
+            "spec: 'enum' type can be used only in custom type details",
+            "spec: 'set' type can be used only in custom type details",
+            "spec: 'data' binary type requires 'BinaryData' constraint",
+            "spec: 'data' type requires FTN3 rev 1.9 or above",
+            "spec: 'maxreqsize'/'maxrspsize' requires FTN3 rev 1.8 or above",
+            "spec: result type instead of result variables requires FTN3 rev 1.7 or above",
+            "spec: type variation requires FTN3 rev 1.6 or above",
+            "spec: 'elemtype' in 'map' requires FTN3 rev 1.6 or above",
+            "spec: 'enum' type requires FTN3 rev 1.6 or above",
+            "spec: 'set' type requires FTN3 rev 1.6 or above",
+            "spec: 'minlen'/'maxlen' for string type requires FTN3 rev 1.5 or above",
+        });
 
         assertNull(ifaceSpec);
     }
@@ -1598,9 +1460,7 @@ class SpecParserRITest {
     @Test
     void validationFailures1_5() {
         var outErrors = new ArrayList<ValidationError>();
-        var ifaceSpec =
-                parser.parse(
-                        """
+        var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
             "version": "1.23",
@@ -1676,37 +1536,34 @@ class SpecParserRITest {
             },
             "requires": [ "MessageSignature", "BiDirectChannel"]
         }
-        """,
-                        outErrors);
+        """, outErrors);
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray())
-                .isEqualTo(
-                        new String[] {
-                            "spec:types[T1]: 'min'/'max' is supported only for 'number' and 'integer'",
-                            "spec:types[T2]: 'min'/'max' is supported only for 'number' and 'integer'",
-                            "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
-                            "spec:types[T4]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
-                            "spec:types[T5]: 'regex' is supported only for 'string'",
-                            "spec:types[T6]: 'map' type can be used only in custom type details",
-                            "spec:types[T6]: 'fields' is supported only for 'map'",
-                            "spec:types[T7]: 'elemtype' is supported only for 'map' and 'array'",
-                            "spec:types[T8]: 'items' is supported only for 'enum' and 'set'",
-                            "spec:types[T9]: 'enum' and 'set' require 'items'",
-                            "spec:types[T10]: 'enum' and 'set' require 'items'",
-                            "spec:types[T11]: 'map' requires 'fields' or 'elemtype'",
-                            "spec: 'data' type can be used only in custom type details",
-                            "spec: 'enum' type can be used only in custom type details",
-                            "spec: 'set' type can be used only in custom type details",
-                            "spec: 'data' binary type requires 'BinaryData' constraint",
-                            "spec: 'data' type requires FTN3 rev 1.9 or above",
-                            "spec: 'maxreqsize'/'maxrspsize' requires FTN3 rev 1.8 or above",
-                            "spec: result type instead of result variables requires FTN3 rev 1.7 or above",
-                            "spec: type variation requires FTN3 rev 1.6 or above",
-                            "spec: 'elemtype' in 'map' requires FTN3 rev 1.6 or above",
-                            "spec: 'enum' type requires FTN3 rev 1.6 or above",
-                            "spec: 'set' type requires FTN3 rev 1.6 or above",
-                        });
+        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray()).isEqualTo(new String[] {
+            "spec:types[T1]: 'min'/'max' is supported only for 'number' and 'integer'",
+            "spec:types[T2]: 'min'/'max' is supported only for 'number' and 'integer'",
+            "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
+            "spec:types[T4]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
+            "spec:types[T5]: 'regex' is supported only for 'string'",
+            "spec:types[T6]: 'map' type can be used only in custom type details",
+            "spec:types[T6]: 'fields' is supported only for 'map'",
+            "spec:types[T7]: 'elemtype' is supported only for 'map' and 'array'",
+            "spec:types[T8]: 'items' is supported only for 'enum' and 'set'",
+            "spec:types[T9]: 'enum' and 'set' require 'items'",
+            "spec:types[T10]: 'enum' and 'set' require 'items'",
+            "spec:types[T11]: 'map' requires 'fields' or 'elemtype'",
+            "spec: 'data' type can be used only in custom type details",
+            "spec: 'enum' type can be used only in custom type details",
+            "spec: 'set' type can be used only in custom type details",
+            "spec: 'data' binary type requires 'BinaryData' constraint",
+            "spec: 'data' type requires FTN3 rev 1.9 or above",
+            "spec: 'maxreqsize'/'maxrspsize' requires FTN3 rev 1.8 or above",
+            "spec: result type instead of result variables requires FTN3 rev 1.7 or above",
+            "spec: type variation requires FTN3 rev 1.6 or above",
+            "spec: 'elemtype' in 'map' requires FTN3 rev 1.6 or above",
+            "spec: 'enum' type requires FTN3 rev 1.6 or above",
+            "spec: 'set' type requires FTN3 rev 1.6 or above",
+        });
 
         assertNull(ifaceSpec);
     }
@@ -1714,9 +1571,7 @@ class SpecParserRITest {
     @Test
     void validationFailures1_6() {
         var outErrors = new ArrayList<ValidationError>();
-        var ifaceSpec =
-                parser.parse(
-                        """
+        var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
             "version": "1.23",
@@ -1792,33 +1647,30 @@ class SpecParserRITest {
             },
             "requires": [ "MessageSignature", "BiDirectChannel"]
         }
-        """,
-                        outErrors);
+        """, outErrors);
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray())
-                .isEqualTo(
-                        new String[] {
-                            "spec:types[T1]: 'min'/'max' is supported only for 'number' and 'integer'",
-                            "spec:types[T2]: 'min'/'max' is supported only for 'number' and 'integer'",
-                            "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
-                            "spec:types[T4]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
-                            "spec:types[T5]: 'regex' is supported only for 'string'",
-                            "spec:types[T6]: 'map' type can be used only in custom type details",
-                            "spec:types[T6]: 'fields' is supported only for 'map'",
-                            "spec:types[T7]: 'elemtype' is supported only for 'map' and 'array'",
-                            "spec:types[T8]: 'items' is supported only for 'enum' and 'set'",
-                            "spec:types[T9]: 'enum' and 'set' require 'items'",
-                            "spec:types[T10]: 'enum' and 'set' require 'items'",
-                            "spec:types[T11]: 'map' requires 'fields' or 'elemtype'",
-                            "spec: 'data' type can be used only in custom type details",
-                            "spec: 'enum' type can be used only in custom type details",
-                            "spec: 'set' type can be used only in custom type details",
-                            "spec: 'data' binary type requires 'BinaryData' constraint",
-                            "spec: 'data' type requires FTN3 rev 1.9 or above",
-                            "spec: 'maxreqsize'/'maxrspsize' requires FTN3 rev 1.8 or above",
-                            "spec: result type instead of result variables requires FTN3 rev 1.7 or above",
-                        });
+        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray()).isEqualTo(new String[] {
+            "spec:types[T1]: 'min'/'max' is supported only for 'number' and 'integer'",
+            "spec:types[T2]: 'min'/'max' is supported only for 'number' and 'integer'",
+            "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
+            "spec:types[T4]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
+            "spec:types[T5]: 'regex' is supported only for 'string'",
+            "spec:types[T6]: 'map' type can be used only in custom type details",
+            "spec:types[T6]: 'fields' is supported only for 'map'",
+            "spec:types[T7]: 'elemtype' is supported only for 'map' and 'array'",
+            "spec:types[T8]: 'items' is supported only for 'enum' and 'set'",
+            "spec:types[T9]: 'enum' and 'set' require 'items'",
+            "spec:types[T10]: 'enum' and 'set' require 'items'",
+            "spec:types[T11]: 'map' requires 'fields' or 'elemtype'",
+            "spec: 'data' type can be used only in custom type details",
+            "spec: 'enum' type can be used only in custom type details",
+            "spec: 'set' type can be used only in custom type details",
+            "spec: 'data' binary type requires 'BinaryData' constraint",
+            "spec: 'data' type requires FTN3 rev 1.9 or above",
+            "spec: 'maxreqsize'/'maxrspsize' requires FTN3 rev 1.8 or above",
+            "spec: result type instead of result variables requires FTN3 rev 1.7 or above",
+        });
 
         assertNull(ifaceSpec);
     }
@@ -1826,9 +1678,7 @@ class SpecParserRITest {
     @Test
     void validationFailures1_7() {
         var outErrors = new ArrayList<ValidationError>();
-        var ifaceSpec =
-                parser.parse(
-                        """
+        var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
             "version": "1.23",
@@ -1904,32 +1754,29 @@ class SpecParserRITest {
             },
             "requires": [ "MessageSignature", "BiDirectChannel"]
         }
-        """,
-                        outErrors);
+        """, outErrors);
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray())
-                .isEqualTo(
-                        new String[] {
-                            "spec:types[T1]: 'min'/'max' is supported only for 'number' and 'integer'",
-                            "spec:types[T2]: 'min'/'max' is supported only for 'number' and 'integer'",
-                            "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
-                            "spec:types[T4]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
-                            "spec:types[T5]: 'regex' is supported only for 'string'",
-                            "spec:types[T6]: 'map' type can be used only in custom type details",
-                            "spec:types[T6]: 'fields' is supported only for 'map'",
-                            "spec:types[T7]: 'elemtype' is supported only for 'map' and 'array'",
-                            "spec:types[T8]: 'items' is supported only for 'enum' and 'set'",
-                            "spec:types[T9]: 'enum' and 'set' require 'items'",
-                            "spec:types[T10]: 'enum' and 'set' require 'items'",
-                            "spec:types[T11]: 'map' requires 'fields' or 'elemtype'",
-                            "spec: 'data' type can be used only in custom type details",
-                            "spec: 'enum' type can be used only in custom type details",
-                            "spec: 'set' type can be used only in custom type details",
-                            "spec: 'data' binary type requires 'BinaryData' constraint",
-                            "spec: 'data' type requires FTN3 rev 1.9 or above",
-                            "spec: 'maxreqsize'/'maxrspsize' requires FTN3 rev 1.8 or above",
-                        });
+        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray()).isEqualTo(new String[] {
+            "spec:types[T1]: 'min'/'max' is supported only for 'number' and 'integer'",
+            "spec:types[T2]: 'min'/'max' is supported only for 'number' and 'integer'",
+            "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
+            "spec:types[T4]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
+            "spec:types[T5]: 'regex' is supported only for 'string'",
+            "spec:types[T6]: 'map' type can be used only in custom type details",
+            "spec:types[T6]: 'fields' is supported only for 'map'",
+            "spec:types[T7]: 'elemtype' is supported only for 'map' and 'array'",
+            "spec:types[T8]: 'items' is supported only for 'enum' and 'set'",
+            "spec:types[T9]: 'enum' and 'set' require 'items'",
+            "spec:types[T10]: 'enum' and 'set' require 'items'",
+            "spec:types[T11]: 'map' requires 'fields' or 'elemtype'",
+            "spec: 'data' type can be used only in custom type details",
+            "spec: 'enum' type can be used only in custom type details",
+            "spec: 'set' type can be used only in custom type details",
+            "spec: 'data' binary type requires 'BinaryData' constraint",
+            "spec: 'data' type requires FTN3 rev 1.9 or above",
+            "spec: 'maxreqsize'/'maxrspsize' requires FTN3 rev 1.8 or above",
+        });
 
         assertNull(ifaceSpec);
     }
@@ -1937,9 +1784,7 @@ class SpecParserRITest {
     @Test
     void validationFailures1_8() {
         var outErrors = new ArrayList<ValidationError>();
-        var ifaceSpec =
-                parser.parse(
-                        """
+        var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
             "version": "1.23",
@@ -2015,31 +1860,28 @@ class SpecParserRITest {
             },
             "requires": [ "MessageSignature", "BiDirectChannel"]
         }
-        """,
-                        outErrors);
+        """, outErrors);
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray())
-                .isEqualTo(
-                        new String[] {
-                            "spec:types[T1]: 'min'/'max' is supported only for 'number' and 'integer'",
-                            "spec:types[T2]: 'min'/'max' is supported only for 'number' and 'integer'",
-                            "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
-                            "spec:types[T4]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
-                            "spec:types[T5]: 'regex' is supported only for 'string'",
-                            "spec:types[T6]: 'map' type can be used only in custom type details",
-                            "spec:types[T6]: 'fields' is supported only for 'map'",
-                            "spec:types[T7]: 'elemtype' is supported only for 'map' and 'array'",
-                            "spec:types[T8]: 'items' is supported only for 'enum' and 'set'",
-                            "spec:types[T9]: 'enum' and 'set' require 'items'",
-                            "spec:types[T10]: 'enum' and 'set' require 'items'",
-                            "spec:types[T11]: 'map' requires 'fields' or 'elemtype'",
-                            "spec: 'data' type can be used only in custom type details",
-                            "spec: 'enum' type can be used only in custom type details",
-                            "spec: 'set' type can be used only in custom type details",
-                            "spec: 'data' binary type requires 'BinaryData' constraint",
-                            "spec: 'data' type requires FTN3 rev 1.9 or above",
-                        });
+        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray()).isEqualTo(new String[] {
+            "spec:types[T1]: 'min'/'max' is supported only for 'number' and 'integer'",
+            "spec:types[T2]: 'min'/'max' is supported only for 'number' and 'integer'",
+            "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
+            "spec:types[T4]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
+            "spec:types[T5]: 'regex' is supported only for 'string'",
+            "spec:types[T6]: 'map' type can be used only in custom type details",
+            "spec:types[T6]: 'fields' is supported only for 'map'",
+            "spec:types[T7]: 'elemtype' is supported only for 'map' and 'array'",
+            "spec:types[T8]: 'items' is supported only for 'enum' and 'set'",
+            "spec:types[T9]: 'enum' and 'set' require 'items'",
+            "spec:types[T10]: 'enum' and 'set' require 'items'",
+            "spec:types[T11]: 'map' requires 'fields' or 'elemtype'",
+            "spec: 'data' type can be used only in custom type details",
+            "spec: 'enum' type can be used only in custom type details",
+            "spec: 'set' type can be used only in custom type details",
+            "spec: 'data' binary type requires 'BinaryData' constraint",
+            "spec: 'data' type requires FTN3 rev 1.9 or above",
+        });
 
         assertNull(ifaceSpec);
     }
@@ -2047,9 +1889,7 @@ class SpecParserRITest {
     @Test
     void validationFailures1_9() {
         var outErrors = new ArrayList<ValidationError>();
-        var ifaceSpec =
-                parser.parse(
-                        """
+        var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
             "version": "1.23",
@@ -2125,30 +1965,27 @@ class SpecParserRITest {
             },
             "requires": [ "MessageSignature", "BiDirectChannel"]
         }
-        """,
-                        outErrors);
+        """, outErrors);
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray())
-                .isEqualTo(
-                        new String[] {
-                            "spec:types[T1]: 'min'/'max' is supported only for 'number' and 'integer'",
-                            "spec:types[T2]: 'min'/'max' is supported only for 'number' and 'integer'",
-                            "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
-                            "spec:types[T4]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
-                            "spec:types[T5]: 'regex' is supported only for 'string'",
-                            "spec:types[T6]: 'map' type can be used only in custom type details",
-                            "spec:types[T6]: 'fields' is supported only for 'map'",
-                            "spec:types[T7]: 'elemtype' is supported only for 'map' and 'array'",
-                            "spec:types[T8]: 'items' is supported only for 'enum' and 'set'",
-                            "spec:types[T9]: 'enum' and 'set' require 'items'",
-                            "spec:types[T10]: 'enum' and 'set' require 'items'",
-                            "spec:types[T11]: 'map' requires 'fields' or 'elemtype'",
-                            "spec: 'data' type can be used only in custom type details",
-                            "spec: 'enum' type can be used only in custom type details",
-                            "spec: 'set' type can be used only in custom type details",
-                            "spec: 'data' binary type requires 'BinaryData' constraint",
-                        });
+        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray()).isEqualTo(new String[] {
+            "spec:types[T1]: 'min'/'max' is supported only for 'number' and 'integer'",
+            "spec:types[T2]: 'min'/'max' is supported only for 'number' and 'integer'",
+            "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
+            "spec:types[T4]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
+            "spec:types[T5]: 'regex' is supported only for 'string'",
+            "spec:types[T6]: 'map' type can be used only in custom type details",
+            "spec:types[T6]: 'fields' is supported only for 'map'",
+            "spec:types[T7]: 'elemtype' is supported only for 'map' and 'array'",
+            "spec:types[T8]: 'items' is supported only for 'enum' and 'set'",
+            "spec:types[T9]: 'enum' and 'set' require 'items'",
+            "spec:types[T10]: 'enum' and 'set' require 'items'",
+            "spec:types[T11]: 'map' requires 'fields' or 'elemtype'",
+            "spec: 'data' type can be used only in custom type details",
+            "spec: 'enum' type can be used only in custom type details",
+            "spec: 'set' type can be used only in custom type details",
+            "spec: 'data' binary type requires 'BinaryData' constraint",
+        });
 
         assertNull(ifaceSpec);
     }

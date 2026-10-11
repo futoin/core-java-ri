@@ -160,12 +160,11 @@ public final class AsyncToolRI implements AsyncTool, AutoCloseable {
     public AsyncToolRI() {
         thread_ = new Thread(this::innerLoop, "FTNAsyncToolRI");
         poke_lock_ = new Object();
-        poke_cb_ =
-                () -> {
-                    synchronized (poke_lock_) {
-                        poke_lock_.notify();
-                    }
-                };
+        poke_cb_ = () -> {
+            synchronized (poke_lock_) {
+                poke_lock_.notify();
+            }
+        };
 
         thread_.start();
     }

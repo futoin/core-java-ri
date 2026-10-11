@@ -27,14 +27,8 @@ import org.openjdk.jmh.infra.Blackhole;
 @Threads(value = 1)
 @Fork(value = 1)
 @Timeout(time = 90, timeUnit = TimeUnit.SECONDS)
-@Measurement(
-        iterations = BenchBase.Measure_ITER,
-        time = BenchBase.Measure_TIME,
-        timeUnit = TimeUnit.SECONDS)
-@Warmup(
-        iterations = BenchBase.Warmup_ITER,
-        time = BenchBase.Warmup_TIME,
-        timeUnit = TimeUnit.SECONDS)
+@Measurement(iterations = BenchBase.Measure_ITER, time = BenchBase.Measure_TIME, timeUnit = TimeUnit.SECONDS)
+@Warmup(iterations = BenchBase.Warmup_ITER, time = BenchBase.Warmup_TIME, timeUnit = TimeUnit.SECONDS)
 public class FutoInAsyncStepsBench extends BenchBase {
     @State(Scope.Thread)
     public static class FutoInState {
@@ -65,15 +59,13 @@ public class FutoInAsyncStepsBench extends BenchBase {
         for (int i = Parallel_COUNT / Parallel_LIMIT; i > 0; --i) {
             for (int j = Parallel_LIMIT; j > 0; --j) {
                 var $as = new AsyncStepsRI(state.async_tool);
-                $as.add(
-                        (asi) -> {
-                            stack.add(asi);
-                            asi.waitExternal();
-                        });
-                $as.<Integer>add(
-                        (asi, res) -> {
-                            remaining.getAndAdd(-res);
-                        });
+                $as.add((asi) -> {
+                    stack.add(asi);
+                    asi.waitExternal();
+                });
+                $as.<Integer>add((asi, res) -> {
+                    remaining.getAndAdd(-res);
+                });
                 $as.execute();
             }
 
@@ -98,39 +90,35 @@ public class FutoInAsyncStepsBench extends BenchBase {
 
         for (int i = Parallel_LIMIT; i > 0; --i) {
             var $as = new AsyncStepsRI(state.async_tool);
-            $as.loop(
-                    (asi) -> {
-                        if (remaining.get() <= 0) {
-                            asi.breakLoop();
-                        }
-                        asi.add(
-                                (asi2) -> {
-                                    stack.add(asi2);
-                                    asi2.waitExternal();
-                                });
-                        asi.<Integer>add(
-                                (asi2, res) -> {
-                                    remaining.getAndAdd(-res);
-                                });
-                    });
+            $as.loop((asi) -> {
+                if (remaining.get() <= 0) {
+                    asi.breakLoop();
+                }
+                asi.add((asi2) -> {
+                    stack.add(asi2);
+                    asi2.waitExternal();
+                });
+                asi.<Integer>add((asi2, res) -> {
+                    remaining.getAndAdd(-res);
+                });
+            });
             $as.execute();
         }
 
         {
             var $as = new AsyncStepsRI(state.async_tool);
 
-            $as.loop(
-                    (asi) -> {
-                        if (remaining.get() <= 0) {
-                            asi.breakLoop();
-                        }
+            $as.loop((asi) -> {
+                if (remaining.get() <= 0) {
+                    asi.breakLoop();
+                }
 
-                        for (var oasi = stack.poll(); oasi != null; oasi = stack.poll()) {
-                            oasi.success(1);
-                        }
+                for (var oasi = stack.poll(); oasi != null; oasi = stack.poll()) {
+                    oasi.success(1);
+                }
 
-                        asi.relinquish();
-                    });
+                asi.relinquish();
+            });
 
             $as.execute();
         }

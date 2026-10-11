@@ -101,16 +101,14 @@ public final class MutexRI extends Mutex {
                 stepMap_.put(syncRoot, 1);
             } else if (stepCount <= maxTotal_) {
                 // queue
-                asi.add(
-                        (asi2) -> {
-                            queue_.add(asi2);
-                            asi2.setCancel(
-                                    (asi3) -> {
-                                        stepCount_.getAndDecrement();
-                                        // We get here only if Mutex is locked, so unlock
-                                        // will eventually cleanup the queue below.
-                                    });
-                        });
+                asi.add((asi2) -> {
+                    queue_.add(asi2);
+                    asi2.setCancel((asi3) -> {
+                        stepCount_.getAndDecrement();
+                        // We get here only if Mutex is locked, so unlock
+                        // will eventually cleanup the queue below.
+                    });
+                });
             } else {
                 // release failed
                 stepCount_.decrementAndGet();
@@ -158,17 +156,15 @@ public final class MutexRI extends Mutex {
         for (var pollAsi = queue_.poll(); pollAsi != null; pollAsi = queue_.poll()) {
             if (pollAsi.state() != null) {
                 final var nextAsi = pollAsi;
-                nextAsi.tool()
-                        .immediate(
-                                () -> {
-                                    if (nextAsi.state() != null) {
-                                        stepMap_.put(nextAsi.syncRoot(), 1);
-                                        nextAsi.success();
-                                    } else {
-                                        // trigger the queue
-                                        processQueue();
-                                    }
-                                });
+                nextAsi.tool().immediate(() -> {
+                    if (nextAsi.state() != null) {
+                        stepMap_.put(nextAsi.syncRoot(), 1);
+                        nextAsi.success();
+                    } else {
+                        // trigger the queue
+                        processQueue();
+                    }
+                });
                 break;
             }
         }

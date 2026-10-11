@@ -103,8 +103,9 @@ public final class SpecToolRI implements SpecTool {
     private final List<URI> specDirsView_ = Collections.unmodifiableList(specDirs_);
 
     /** Foreign JSON helpers */
-    private final JsonFactory jsonFactory_ =
-            JsonFactory.builder().recyclerPool(JsonRecyclerPools.nonRecyclingPool()).build();
+    private final JsonFactory jsonFactory_ = JsonFactory.builder()
+            .recyclerPool(JsonRecyclerPools.nonRecyclingPool())
+            .build();
 
     /**
      * C-tor
@@ -144,19 +145,12 @@ public final class SpecToolRI implements SpecTool {
     /**
      * {@inheritDoc}
      */
-    public IfaceSpec loadIface(
-            String ifaceVer,
-            List<URI> specDirs,
-            IfaceCache cache,
-            List<ValidationError> outErrors) {
+    public IfaceSpec loadIface(String ifaceVer, List<URI> specDirs, IfaceCache cache, List<ValidationError> outErrors) {
         // TODO:
         var rawJson = "{}";
 
-        var parser =
-                new SpecParserRI(
-                        jsonFactory_,
-                        (ifacever, outLoaderErrors) ->
-                                loadIface(ifacever, specDirs, cache, outLoaderErrors));
+        var parser = new SpecParserRI(
+                jsonFactory_, (ifacever, outLoaderErrors) -> loadIface(ifacever, specDirs, cache, outLoaderErrors));
         var spec = parser.parse(rawJson, outErrors);
 
         if (spec != null) {

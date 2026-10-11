@@ -49,11 +49,9 @@ class MutexRITest {
     // --------------------------------------------------------------------
     @Test
     void invalidArguments() {
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> {
-                    new MutexRI(-1);
-                });
+        assertThrows(IllegalArgumentException.class, () -> {
+            new MutexRI(-1);
+        });
     }
 
     // --------------------------------------------------------------------
@@ -66,31 +64,25 @@ class MutexRITest {
         var counter = new EntryCounter();
         var done = new CompletableFuture<Void>();
 
-        $as.state()
-                .set_catch_trace(
-                        (ex) -> {
-                            ex.printStackTrace(System.err);
-                        });
+        $as.state().set_catch_trace((ex) -> {
+            ex.printStackTrace(System.err);
+        });
 
-        $as.add(
-                (asi) -> {
-                    var p = asi.parallel();
-                    for (int i = 10; i > 0; --i) {
-                        p.sync(
-                                mtx,
-                                (asi2) -> {
-                                    counter.enter();
-                                    asi2.relinquish();
-                                    asi2.sync(mtx, (asi3) -> asi3.relinquish());
-                                    asi2.add((asi3) -> counter.leave());
-                                });
-                    }
+        $as.add((asi) -> {
+            var p = asi.parallel();
+            for (int i = 10; i > 0; --i) {
+                p.sync(mtx, (asi2) -> {
+                    counter.enter();
+                    asi2.relinquish();
+                    asi2.sync(mtx, (asi3) -> asi3.relinquish());
+                    asi2.add((asi3) -> counter.leave());
                 });
+            }
+        });
 
-        $as.add(
-                (asi) -> {
-                    done.complete(null);
-                });
+        $as.add((asi) -> {
+            done.complete(null);
+        });
 
         $as.execute();
 
@@ -109,38 +101,32 @@ class MutexRITest {
         var counter = new EntryCounter();
         var done = new CompletableFuture<Void>();
 
-        $as.state()
-                .set_catch_trace(
-                        (ex) -> {
-                            ex.printStackTrace(System.err);
+        $as.state().set_catch_trace((ex) -> {
+            ex.printStackTrace(System.err);
+        });
+
+        $as.add((asi) -> {
+            var p = asi.parallel();
+            for (int i = 5; i > 0; --i) {
+                p.add(
+                        (asi2) -> {
+                            asi2.sync(mtx, (asi3) -> {
+                                counter.enter();
+                                asi3.relinquish();
+                                asi3.add((asi4) -> counter.leave());
+                            });
+                        },
+                        (asi2, err) -> {
+                            if (err.equals(Error.DefenseRejected)) {
+                                asi2.success();
+                            }
                         });
+            }
+        });
 
-        $as.add(
-                (asi) -> {
-                    var p = asi.parallel();
-                    for (int i = 5; i > 0; --i) {
-                        p.add(
-                                (asi2) -> {
-                                    asi2.sync(
-                                            mtx,
-                                            (asi3) -> {
-                                                counter.enter();
-                                                asi3.relinquish();
-                                                asi3.add((asi4) -> counter.leave());
-                                            });
-                                },
-                                (asi2, err) -> {
-                                    if (err.equals(Error.DefenseRejected)) {
-                                        asi2.success();
-                                    }
-                                });
-                    }
-                });
-
-        $as.add(
-                (asi) -> {
-                    done.complete(null);
-                });
+        $as.add((asi) -> {
+            done.complete(null);
+        });
 
         $as.execute();
 
@@ -159,38 +145,32 @@ class MutexRITest {
         var counter = new EntryCounter();
         var done = new CompletableFuture<Void>();
 
-        $as.state()
-                .set_catch_trace(
-                        (ex) -> {
-                            ex.printStackTrace(System.err);
+        $as.state().set_catch_trace((ex) -> {
+            ex.printStackTrace(System.err);
+        });
+
+        $as.add((asi) -> {
+            var p = asi.parallel();
+            for (int i = 5; i > 0; --i) {
+                p.add(
+                        (asi2) -> {
+                            asi2.sync(mtx, (asi3) -> {
+                                counter.enter();
+                                asi3.relinquish();
+                                asi3.add((asi4) -> counter.leave());
+                            });
+                        },
+                        (asi2, err) -> {
+                            if (err.equals(Error.DefenseRejected)) {
+                                asi2.success();
+                            }
                         });
+            }
+        });
 
-        $as.add(
-                (asi) -> {
-                    var p = asi.parallel();
-                    for (int i = 5; i > 0; --i) {
-                        p.add(
-                                (asi2) -> {
-                                    asi2.sync(
-                                            mtx,
-                                            (asi3) -> {
-                                                counter.enter();
-                                                asi3.relinquish();
-                                                asi3.add((asi4) -> counter.leave());
-                                            });
-                                },
-                                (asi2, err) -> {
-                                    if (err.equals(Error.DefenseRejected)) {
-                                        asi2.success();
-                                    }
-                                });
-                    }
-                });
-
-        $as.add(
-                (asi) -> {
-                    done.complete(null);
-                });
+        $as.add((asi) -> {
+            done.complete(null);
+        });
 
         $as.execute();
 
@@ -209,73 +189,54 @@ class MutexRITest {
         var counter = new EntryCounter();
         var done = new CompletableFuture<Void>();
 
-        $as.state()
-                .set_catch_trace(
-                        (ex) -> {
-                            ex.printStackTrace(System.err);
+        $as.state().set_catch_trace((ex) -> {
+            ex.printStackTrace(System.err);
+        });
+
+        $as.add((asi) -> {
+            var $asi_a = asi.newInstance();
+            var $asi_b = asi.newInstance();
+            var $asi_c = asi.newInstance();
+            var $asi_d = asi.newInstance();
+
+            $asi_a.sync(mtx, (asi2) -> {
+                        counter.enter();
+                        asi2.relinquish();
+                        asi2.add((asi3) -> {
+                            // Normal cancel in queue
+                            $asi_b.cancel();
+                            // Cancel upon schedule from queue
+                            asi3.tool().immediate(() -> {
+                                $asi_d.cancel();
+                            });
                         });
+                    })
+                    .execute();
 
-        $as.add(
-                (asi) -> {
-                    var $asi_a = asi.newInstance();
-                    var $asi_b = asi.newInstance();
-                    var $asi_c = asi.newInstance();
-                    var $asi_d = asi.newInstance();
-
-                    $asi_a.sync(
-                                    mtx,
-                                    (asi2) -> {
-                                        counter.enter();
-                                        asi2.relinquish();
-                                        asi2.add(
-                                                (asi3) -> {
-                                                    // Normal cancel in queue
-                                                    $asi_b.cancel();
-                                                    // Cancel upon schedule from queue
-                                                    asi3.tool()
-                                                            .immediate(
-                                                                    () -> {
-                                                                        $asi_d.cancel();
-                                                                    });
-                                                });
+            $asi_b.sync(mtx, (asi2) -> {
+                        counter.enter();
+                    })
+                    .execute();
+            $asi_d.sync(mtx, (asi2) -> {
+                        counter.enter();
+                    })
+                    .execute();
+            $asi_c.sync(mtx, (asi2) -> {
+                        counter.enter();
+                        asi2.tool().immediate(() -> {
+                            $asi_c.cancel();
+                        });
+                        asi2.relinquish();
+                        asi2.setCancel((asi3) -> {
+                            asi3.newInstance()
+                                    .sync(mtx, (asi4) -> {
+                                        done.complete(null);
                                     })
-                            .execute();
-
-                    $asi_b.sync(
-                                    mtx,
-                                    (asi2) -> {
-                                        counter.enter();
-                                    })
-                            .execute();
-                    $asi_d.sync(
-                                    mtx,
-                                    (asi2) -> {
-                                        counter.enter();
-                                    })
-                            .execute();
-                    $asi_c.sync(
-                                    mtx,
-                                    (asi2) -> {
-                                        counter.enter();
-                                        asi2.tool()
-                                                .immediate(
-                                                        () -> {
-                                                            $asi_c.cancel();
-                                                        });
-                                        asi2.relinquish();
-                                        asi2.setCancel(
-                                                (asi3) -> {
-                                                    asi3.newInstance()
-                                                            .sync(
-                                                                    mtx,
-                                                                    (asi4) -> {
-                                                                        done.complete(null);
-                                                                    })
-                                                            .execute();
-                                                });
-                                    })
-                            .execute();
-                });
+                                    .execute();
+                        });
+                    })
+                    .execute();
+        });
 
         $as.execute();
 
@@ -302,69 +263,50 @@ class MutexRITest {
             var $asi_c = new AsyncStepsRI(at_c);
             var $asi_d = new AsyncStepsRI(at_d);
 
-            $as.state()
-                    .set_catch_trace(
-                            (ex) -> {
-                                ex.printStackTrace(System.err);
+            $as.state().set_catch_trace((ex) -> {
+                ex.printStackTrace(System.err);
+            });
+
+            $as.add((asi) -> {
+                $asi_a.sync(mtx, (asi2) -> {
+                            counter.enter();
+                            asi2.relinquish();
+                            asi2.add((asi3) -> {
+                                // Normal cancel in queue
+                                $asi_b.cancel();
+                                // Cancel upon schedule from queue
+                                asi3.tool().immediate(() -> {
+                                    $asi_d.cancel();
+                                });
                             });
+                        })
+                        .execute();
 
-            $as.add(
-                    (asi) -> {
-                        $asi_a.sync(
-                                        mtx,
-                                        (asi2) -> {
-                                            counter.enter();
-                                            asi2.relinquish();
-                                            asi2.add(
-                                                    (asi3) -> {
-                                                        // Normal cancel in queue
-                                                        $asi_b.cancel();
-                                                        // Cancel upon schedule from queue
-                                                        asi3.tool()
-                                                                .immediate(
-                                                                        () -> {
-                                                                            $asi_d.cancel();
-                                                                        });
-                                                    });
+                $asi_b.sync(mtx, (asi2) -> {
+                            counter.enter();
+                        })
+                        .execute();
+                $asi_d.sync(mtx, (asi2) -> {
+                            // this one is a race
+                            // counter.enter();
+                        })
+                        .execute();
+                $asi_c.sync(mtx, (asi2) -> {
+                            counter.enter();
+                            asi2.tool().immediate(() -> {
+                                $asi_c.cancel();
+                            });
+                            asi2.relinquish();
+                            asi2.setCancel((asi3) -> {
+                                asi3.newInstance()
+                                        .sync(mtx, (asi4) -> {
+                                            done.complete(null);
                                         })
-                                .execute();
-
-                        $asi_b.sync(
-                                        mtx,
-                                        (asi2) -> {
-                                            counter.enter();
-                                        })
-                                .execute();
-                        $asi_d.sync(
-                                        mtx,
-                                        (asi2) -> {
-                                            // this one is a race
-                                            // counter.enter();
-                                        })
-                                .execute();
-                        $asi_c.sync(
-                                        mtx,
-                                        (asi2) -> {
-                                            counter.enter();
-                                            asi2.tool()
-                                                    .immediate(
-                                                            () -> {
-                                                                $asi_c.cancel();
-                                                            });
-                                            asi2.relinquish();
-                                            asi2.setCancel(
-                                                    (asi3) -> {
-                                                        asi3.newInstance()
-                                                                .sync(
-                                                                        mtx,
-                                                                        (asi4) -> {
-                                                                            done.complete(null);
-                                                                        })
-                                                                .execute();
-                                                    });
-                                        })
-                                .execute();
-                    });
+                                        .execute();
+                            });
+                        })
+                        .execute();
+            });
 
             $as.execute();
 
@@ -391,10 +333,9 @@ class MutexRITest {
 
             var done_a = new CompletableFuture<Void>();
             var done_c = new CompletableFuture<Void>();
-            AsyncSteps.State.CatchTrace catch_trace =
-                    (asi, ex) -> {
-                        ex.printStackTrace(System.err);
-                    };
+            AsyncSteps.State.CatchTrace catch_trace = (asi, ex) -> {
+                ex.printStackTrace(System.err);
+            };
 
             for (int i = 1; i <= COUNT; ++i) {
                 final var variant = i;
@@ -409,18 +350,15 @@ class MutexRITest {
 
                 $asi_a.add(
                                 (asi) -> {
-                                    asi.sync(
-                                            mtx,
-                                            (asi2) -> {
-                                                counter.enter();
-                                                counter_a.enter();
-                                                asi2.setCancel(
-                                                        (asi3) -> {
-                                                            counter.leave();
-                                                            counter_a.leave();
-                                                        });
-                                                asi2.setTimeout(Math.max(variant % 10, 1));
-                                            });
+                                    asi.sync(mtx, (asi2) -> {
+                                        counter.enter();
+                                        counter_a.enter();
+                                        asi2.setCancel((asi3) -> {
+                                            counter.leave();
+                                            counter_a.leave();
+                                        });
+                                        asi2.setTimeout(Math.max(variant % 10, 1));
+                                    });
                                 },
                                 (asi, err) -> {
                                     if (err.equals(Error.Timeout)) {
@@ -433,53 +371,45 @@ class MutexRITest {
                                 })
                         .execute();
 
-                $asi_b.sync(
-                                mtx,
-                                (asi) -> {
-                                    counter.enter();
-                                    counter_b.enter();
-                                    asi.setCancel(
-                                            (asi2) -> {
-                                                counter.leave();
-                                                counter_b.leave();
-                                            });
-                                    asi.add(
-                                            (asi2) -> {
-                                                asi2.setTimeout(Math.max(variant % 5, 1));
-                                            },
-                                            (asi2, err) -> {
-                                                if (err.equals(Error.Timeout)) {
-                                                    asi2.success();
-                                                }
-                                            });
-                                    asi.add(
-                                            (asi2) -> {
-                                                counter.leave();
-                                                counter_b.leave();
-                                            });
-                                })
+                $asi_b.sync(mtx, (asi) -> {
+                            counter.enter();
+                            counter_b.enter();
+                            asi.setCancel((asi2) -> {
+                                counter.leave();
+                                counter_b.leave();
+                            });
+                            asi.add(
+                                    (asi2) -> {
+                                        asi2.setTimeout(Math.max(variant % 5, 1));
+                                    },
+                                    (asi2, err) -> {
+                                        if (err.equals(Error.Timeout)) {
+                                            asi2.success();
+                                        }
+                                    });
+                            asi.add((asi2) -> {
+                                counter.leave();
+                                counter_b.leave();
+                            });
+                        })
                         .execute();
-                $asi_c.sync(
-                                mtx,
-                                (asi) -> {
-                                    counter.enter();
-                                    counter_c.enter();
-                                    if (variant % 2 != 0 && variant != COUNT) {
-                                        $asi_b.cancel();
-                                    }
-                                    asi.relinquish();
-                                    asi.add(
-                                            (asi2) -> {
-                                                counter.leave();
-                                                counter_c.leave();
-                                            });
-                                })
-                        .add(
-                                (asi) -> {
-                                    if (counter_c.counter.get() == COUNT) {
-                                        done_c.complete(null);
-                                    }
-                                })
+                $asi_c.sync(mtx, (asi) -> {
+                            counter.enter();
+                            counter_c.enter();
+                            if (variant % 2 != 0 && variant != COUNT) {
+                                $asi_b.cancel();
+                            }
+                            asi.relinquish();
+                            asi.add((asi2) -> {
+                                counter.leave();
+                                counter_c.leave();
+                            });
+                        })
+                        .add((asi) -> {
+                            if (counter_c.counter.get() == COUNT) {
+                                done_c.complete(null);
+                            }
+                        })
                         .execute();
             }
 
@@ -492,18 +422,9 @@ class MutexRITest {
                                 && counter_b.max <= CONCURRENT
                                 && counter_c.max <= CONCURRENT
                                 && counter.max <= CONCURRENT,
-                        "a/b/c = "
-                                + counter_a.max
-                                + "/"
-                                + counter_b.max
-                                + "/"
-                                + counter_c.max
-                                + "/"
-                                + counter.max);
+                        "a/b/c = " + counter_a.max + "/" + counter_b.max + "/" + counter_c.max + "/" + counter.max);
                 assertEquals(COUNT, counter_a.counter.get());
-                assertTrue(
-                        COUNT >= counter_b.counter.get(),
-                        "counter_b.counter=" + counter_b.counter.get());
+                assertTrue(COUNT >= counter_b.counter.get(), "counter_b.counter=" + counter_b.counter.get());
                 assertEquals(COUNT, counter_c.counter.get());
                 assertEquals(CONCURRENT, counter.max);
             }

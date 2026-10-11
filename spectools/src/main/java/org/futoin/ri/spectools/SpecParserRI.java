@@ -27,8 +27,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.regex.Pattern;
 import java.util.function.Consumer;
+import java.util.regex.Pattern;
 import org.futoin.api.spec.IfaceSpec;
 import org.futoin.api.spec.SpecParser;
 import org.futoin.api.spec.TransitSpec;
@@ -168,9 +168,7 @@ public final class SpecParserRI implements SpecParser {
                     case "imports":
                         if (checkToken(JsonToken.START_ARRAY, "''{0}'' is not array", section)) {
                             imports = new ArrayList<>();
-                            for (token = parser.nextToken();
-                                    token != JsonToken.END_ARRAY;
-                                    token = parser.nextToken()) {
+                            for (token = parser.nextToken(); token != JsonToken.END_ARRAY; token = parser.nextToken()) {
                                 var importStr = parseStringItem(section);
 
                                 if (importStr != null) {
@@ -195,9 +193,7 @@ public final class SpecParserRI implements SpecParser {
                         if (checkToken(JsonToken.START_ARRAY, "''{0}'' is not array", section)) {
                             requires = new LinkedHashSet<>();
 
-                            for (token = parser.nextToken();
-                                    token != JsonToken.END_ARRAY;
-                                    token = parser.nextToken()) {
+                            for (token = parser.nextToken(); token != JsonToken.END_ARRAY; token = parser.nextToken()) {
 
                                 var requiresStr = parseStringItem(section);
 
@@ -230,18 +226,17 @@ public final class SpecParserRI implements SpecParser {
         }
 
         var ifacever = MessageFormat.format("{0}:{1}", iface, version);
-        var spec =
-                new IfaceSpecRI(
-                        ifacever,
-                        iface,
-                        version,
-                        Optional.ofNullable(ftn3rev),
-                        Optional.ofNullable(types),
-                        Optional.ofNullable(funcs),
-                        Optional.ofNullable(desc),
-                        Optional.ofNullable(inherit),
-                        Optional.ofNullable(imports),
-                        Optional.ofNullable(requires));
+        var spec = new IfaceSpecRI(
+                ifacever,
+                iface,
+                version,
+                Optional.ofNullable(ftn3rev),
+                Optional.ofNullable(types),
+                Optional.ofNullable(funcs),
+                Optional.ofNullable(desc),
+                Optional.ofNullable(inherit),
+                Optional.ofNullable(imports),
+                Optional.ofNullable(requires));
 
         return hydrate(spec, outErrors);
     }
@@ -258,8 +253,7 @@ public final class SpecParserRI implements SpecParser {
             var m = verRe.matcher(ver);
 
             if (m.matches()) {
-                return new IfaceSpecRI.Version(
-                        ver, Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)));
+                return new IfaceSpecRI.Version(ver, Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)));
             } else {
                 addError("invalid iface ''{0}'': ''{1}''", section, ver);
             }
@@ -427,28 +421,23 @@ public final class SpecParserRI implements SpecParser {
                         addError("unsupported number value: ''{0}''", parser.getNumberType());
                         return null;
                 }
-            case START_OBJECT:
-                {
-                    var keys = new ArrayList<String>();
-                    var values = new ArrayList<TransitSpec.Value>();
-                    for (var key = parser.nextName(); key != null; key = parser.nextName()) {
-                        token = parser.nextToken();
-                        keys.add(key);
-                        values.add(parseValue());
-                    }
-                    return new ValueRI.MapValue(
-                            keys.toArray(new String[0]), values.toArray(new TransitSpec.Value[0]));
+            case START_OBJECT: {
+                var keys = new ArrayList<String>();
+                var values = new ArrayList<TransitSpec.Value>();
+                for (var key = parser.nextName(); key != null; key = parser.nextName()) {
+                    token = parser.nextToken();
+                    keys.add(key);
+                    values.add(parseValue());
                 }
-            case START_ARRAY:
-                {
-                    var values = new ArrayList<TransitSpec.Value>();
-                    for (token = parser.nextToken();
-                            token != JsonToken.END_ARRAY;
-                            token = parser.nextToken()) {
-                        values.add(parseValue());
-                    }
-                    return new ValueRI.SequenceValue(values.toArray(new TransitSpec.Value[0]));
+                return new ValueRI.MapValue(keys.toArray(new String[0]), values.toArray(new TransitSpec.Value[0]));
+            }
+            case START_ARRAY: {
+                var values = new ArrayList<TransitSpec.Value>();
+                for (token = parser.nextToken(); token != JsonToken.END_ARRAY; token = parser.nextToken()) {
+                    values.add(parseValue());
                 }
+                return new ValueRI.SequenceValue(values.toArray(new TransitSpec.Value[0]));
+            }
             default:
                 addError("unsupported default value");
                 parser.skipChildren();
@@ -466,9 +455,7 @@ public final class SpecParserRI implements SpecParser {
             return new IfaceSpecRI.Type(parser.getString());
         } else if (token == JsonToken.START_ARRAY) {
             var variation = new ArrayList<IfaceSpec.Type>();
-            for (token = parser.nextToken();
-                    token != JsonToken.END_ARRAY;
-                    token = parser.nextToken()) {
+            for (token = parser.nextToken(); token != JsonToken.END_ARRAY; token = parser.nextToken()) {
                 var typeStr = parseStringItem(MessageFormat.format("type variation in {0}", prop));
                 if (typeStr == null) {
                     // pass
@@ -520,9 +507,7 @@ public final class SpecParserRI implements SpecParser {
             List<IfaceSpec.Type> variation = null;
 
             if (token == JsonToken.START_OBJECT) {
-                for (var typeProp = parser.nextName();
-                        typeProp != null;
-                        typeProp = parser.nextName()) {
+                for (var typeProp = parser.nextName(); typeProp != null; typeProp = parser.nextName()) {
                     token = parser.nextToken();
 
                     switch (typeProp) {
@@ -555,13 +540,10 @@ public final class SpecParserRI implements SpecParser {
                             elemtype = parseTypeVariation(typeProp);
                             break;
                         case "fields":
-                            assertToken(
-                                    JsonToken.START_OBJECT, "prop ''{0}'' is not object", typeProp);
+                            assertToken(JsonToken.START_OBJECT, "prop ''{0}'' is not object", typeProp);
                             fields = new LinkedHashMap<>();
 
-                            for (var fieldName = parser.nextName();
-                                    fieldName != null;
-                                    fieldName = parser.nextName()) {
+                            for (var fieldName = parser.nextName(); fieldName != null; fieldName = parser.nextName()) {
                                 token = parser.nextToken();
 
                                 pushContext(MessageFormat.format("fields[{0}]", fieldName));
@@ -590,9 +572,7 @@ public final class SpecParserRI implements SpecParser {
                                                 fieldDesc = parseStringProp(paramProp);
                                                 break;
                                             default:
-                                                addError(
-                                                        "unknown FTN3 type field property: ''{0}''",
-                                                        paramProp);
+                                                addError("unknown FTN3 type field property: ''{0}''", paramProp);
                                                 parser.skipChildren();
                                         }
                                     }
@@ -621,8 +601,7 @@ public final class SpecParserRI implements SpecParser {
                             }
                             break;
                         case "items":
-                            if (checkToken(
-                                    JsonToken.START_ARRAY, "''{0}'' is not array", typeProp)) {
+                            if (checkToken(JsonToken.START_ARRAY, "''{0}'' is not array", typeProp)) {
                                 items = new ArrayList<>();
 
                                 for (token = parser.nextToken();
@@ -740,9 +719,7 @@ public final class SpecParserRI implements SpecParser {
                         assertToken(JsonToken.START_OBJECT, "prop ''{0}'' is not object", funcProp);
                         params = new LinkedHashMap<>();
 
-                        for (var paramName = parser.nextName();
-                                paramName != null;
-                                paramName = parser.nextName()) {
+                        for (var paramName = parser.nextName(); paramName != null; paramName = parser.nextName()) {
                             token = parser.nextToken();
 
                             pushContext(MessageFormat.format("params[{0}]", paramName));
@@ -771,9 +748,7 @@ public final class SpecParserRI implements SpecParser {
                                             paramDesc = parseStringProp(paramProp);
                                             break;
                                         default:
-                                            addError(
-                                                    "unknown FTN3 func param property: ''{0}''",
-                                                    paramProp);
+                                            addError("unknown FTN3 func param property: ''{0}''", paramProp);
                                             parser.skipChildren();
                                     }
                                 }
@@ -804,16 +779,11 @@ public final class SpecParserRI implements SpecParser {
                         break;
                     case "results":
                         if (token == JsonToken.VALUE_STRING) {
-                            result =
-                                    new IfaceSpecRI.Func.Result(
-                                            0,
-                                            new IfaceSpecRI.Type(parser.getString()),
-                                            Optional.empty());
+                            result = new IfaceSpecRI.Func.Result(
+                                    0, new IfaceSpecRI.Type(parser.getString()), Optional.empty());
                         } else if (token == JsonToken.START_OBJECT) {
                             results = new LinkedHashMap<>();
-                            for (var resName = parser.nextName();
-                                    resName != null;
-                                    resName = parser.nextName()) {
+                            for (var resName = parser.nextName(); resName != null; resName = parser.nextName()) {
                                 token = parser.nextToken();
 
                                 pushContext(MessageFormat.format("results[{0}]", resName));
@@ -838,9 +808,7 @@ public final class SpecParserRI implements SpecParser {
                                                 resDesc = parseStringProp(resProp);
                                                 break;
                                             default:
-                                                addError(
-                                                        "unknown FTN3 func result property: ''{0}''",
-                                                        resProp);
+                                                addError("unknown FTN3 func result property: ''{0}''", resProp);
                                                 parser.skipChildren();
                                         }
                                     }
@@ -852,9 +820,7 @@ public final class SpecParserRI implements SpecParser {
                                     results.put(
                                             resName,
                                             new IfaceSpecRI.Func.Result(
-                                                    results.size(),
-                                                    resType,
-                                                    Optional.ofNullable(resDesc)));
+                                                    results.size(), resType, Optional.ofNullable(resDesc)));
                                 } else {
                                     addError("result type is undefined");
                                 }
@@ -873,9 +839,7 @@ public final class SpecParserRI implements SpecParser {
                         assertToken(JsonToken.START_ARRAY, "prop ''{0}'' is not array", funcProp);
                         throwsList = new LinkedHashSet<>();
 
-                        for (token = parser.nextToken();
-                                token != JsonToken.END_ARRAY;
-                                token = parser.nextToken()) {
+                        for (token = parser.nextToken(); token != JsonToken.END_ARRAY; token = parser.nextToken()) {
                             var throwsStr = parseStringItem(funcProp);
 
                             if (throwsStr != null && !throwsList.add(throwsStr)) {
@@ -1080,77 +1044,75 @@ public final class SpecParserRI implements SpecParser {
      * @param types parse-time types structure
      */
     private void hydrateTypes(IfaceSpec spec, Map<String, IfaceSpec.Type> types) {
-        types.forEach(
-                (typeName, typeDef) -> {
-                    pushContext(MessageFormat.format("types[{0}]", typeName));
+        types.forEach((typeName, typeDef) -> {
+            pushContext(MessageFormat.format("types[{0}]", typeName));
 
-                    // Base type + variation freezing
-                    // ---
-                    var baseType = typeDef.type();
-                    var variation = typeDef.variation();
+            // Base type + variation freezing
+            // ---
+            var baseType = typeDef.type();
+            var variation = typeDef.variation();
 
-                    if (baseType.isPresent()) {
-                        baseType = Optional.ofNullable(lookupType(spec, baseType.get().itemName()));
-                    } else if (variation.isPresent()) {
-                        variation = Optional.of(hydrateVariation(spec, variation.get()));
-                    }
+            if (baseType.isPresent()) {
+                baseType = Optional.ofNullable(lookupType(spec, baseType.get().itemName()));
+            } else if (variation.isPresent()) {
+                variation = Optional.of(hydrateVariation(spec, variation.get()));
+            }
 
-                    // Element type
-                    // ---
-                    var elemtype = typeDef.elemtype();
+            // Element type
+            // ---
+            var elemtype = typeDef.elemtype();
 
-                    if (elemtype.isPresent()) {
-                        elemtype = Optional.ofNullable(hydrateTypeRef(spec, elemtype.get()));
-                    }
+            if (elemtype.isPresent()) {
+                elemtype = Optional.ofNullable(hydrateTypeRef(spec, elemtype.get()));
+            }
 
-                    // Fields type + freezing
-                    // ---
-                    var fields = typeDef.fields();
+            // Fields type + freezing
+            // ---
+            var fields = typeDef.fields();
 
-                    if (fields.isPresent()) {
-                        var fieldsMap = fields.get();
-                        fieldsMap.forEach(
-                                (fieldName, fieldDef) -> {
-                                    fieldsMap.put(
-                                            fieldName,
-                                            new IfaceSpecRI.Type.Field(
-                                                    fieldDef.itemOrder(),
-                                                    hydrateTypeRef(spec, fieldDef.type()),
-                                                    fieldDef.optional(),
-                                                    fieldDef.desc()));
-                                });
-                        fields = Optional.of(Collections.unmodifiableMap(fieldsMap));
-                    }
-
-                    // Items freezing
-                    // ---
-                    var items = typeDef.items();
-
-                    if (items.isPresent()) {
-                        items = Optional.of(Collections.unmodifiableList(items.get()));
-                    }
-
-                    popContext();
-
-                    // In-place replacement
-                    types.put(
-                            typeName,
-                            new IfaceSpecRI.Type(
-                                    spec.ifacever(),
-                                    typeName,
-                                    typeDef.itemOrder(),
-                                    baseType,
-                                    typeDef.min(),
-                                    typeDef.max(),
-                                    typeDef.minlen(),
-                                    typeDef.maxlen(),
-                                    typeDef.regex(),
-                                    elemtype,
-                                    fields,
-                                    items,
-                                    typeDef.desc(),
-                                    variation));
+            if (fields.isPresent()) {
+                var fieldsMap = fields.get();
+                fieldsMap.forEach((fieldName, fieldDef) -> {
+                    fieldsMap.put(
+                            fieldName,
+                            new IfaceSpecRI.Type.Field(
+                                    fieldDef.itemOrder(),
+                                    hydrateTypeRef(spec, fieldDef.type()),
+                                    fieldDef.optional(),
+                                    fieldDef.desc()));
                 });
+                fields = Optional.of(Collections.unmodifiableMap(fieldsMap));
+            }
+
+            // Items freezing
+            // ---
+            var items = typeDef.items();
+
+            if (items.isPresent()) {
+                items = Optional.of(Collections.unmodifiableList(items.get()));
+            }
+
+            popContext();
+
+            // In-place replacement
+            types.put(
+                    typeName,
+                    new IfaceSpecRI.Type(
+                            spec.ifacever(),
+                            typeName,
+                            typeDef.itemOrder(),
+                            baseType,
+                            typeDef.min(),
+                            typeDef.max(),
+                            typeDef.minlen(),
+                            typeDef.maxlen(),
+                            typeDef.regex(),
+                            elemtype,
+                            fields,
+                            items,
+                            typeDef.desc(),
+                            variation));
+        });
     }
 
     /**
@@ -1159,79 +1121,70 @@ public final class SpecParserRI implements SpecParser {
      * @param funcs parse-time funcs structure
      */
     private void hydrateFuncs(IfaceSpec spec, Map<String, IfaceSpec.Func> funcs) {
-        funcs.forEach(
-                (funcName, funcDef) -> {
-                    pushContext(MessageFormat.format("funcs[{0}]", funcName));
+        funcs.forEach((funcName, funcDef) -> {
+            pushContext(MessageFormat.format("funcs[{0}]", funcName));
 
-                    var params = funcDef.params();
-                    var results = funcDef.results();
-                    var result = funcDef.result();
-                    var throwsList = funcDef.throwsList();
+            var params = funcDef.params();
+            var results = funcDef.results();
+            var result = funcDef.result();
+            var throwsList = funcDef.throwsList();
 
-                    if (params.isPresent()) {
-                        var paramsMap = params.get();
-                        paramsMap.forEach(
-                                (paramName, paramDef) -> {
-                                    paramsMap.put(
-                                            paramName,
-                                            new IfaceSpecRI.Func.Param(
-                                                    paramDef.itemOrder(),
-                                                    hydrateTypeRef(spec, paramDef.type()),
-                                                    paramDef.defaultValue(),
-                                                    paramDef.desc()));
-                                });
-                        params = Optional.of(Collections.unmodifiableMap(paramsMap));
-                    }
-
-                    if (results.isPresent()) {
-                        var resultsMap = results.get();
-                        resultsMap.forEach(
-                                (resName, resDef) -> {
-                                    resultsMap.put(
-                                            resName,
-                                            new IfaceSpecRI.Func.Result(
-                                                    resDef.itemOrder(),
-                                                    hydrateTypeRef(spec, resDef.type()),
-                                                    resDef.desc()));
-                                });
-                        results = Optional.of(Collections.unmodifiableMap(resultsMap));
-                    }
-
-                    if (result.isPresent()) {
-                        var resDef = result.get();
-                        result =
-                                Optional.of(
-                                        new IfaceSpecRI.Func.Result(
-                                                resDef.itemOrder(),
-                                                hydrateTypeRef(spec, resDef.type()),
-                                                resDef.desc()));
-                    }
-
-                    if (throwsList.isPresent()) {
-                        throwsList = Optional.of(Collections.unmodifiableSet(throwsList.get()));
-                    }
-
-                    popContext();
-
-                    // In-place
-                    funcs.put(
-                            funcName,
-                            new IfaceSpecRI.Func(
-                                    spec.ifacever(),
-                                    funcName,
-                                    funcDef.itemOrder(),
-                                    params,
-                                    results,
-                                    result,
-                                    funcDef.rawupload(),
-                                    funcDef.rawresult(),
-                                    throwsList,
-                                    funcDef.heavy(),
-                                    funcDef.maxreqsize(),
-                                    funcDef.maxrspsize(),
-                                    funcDef.seclvl(),
-                                    funcDef.desc()));
+            if (params.isPresent()) {
+                var paramsMap = params.get();
+                paramsMap.forEach((paramName, paramDef) -> {
+                    paramsMap.put(
+                            paramName,
+                            new IfaceSpecRI.Func.Param(
+                                    paramDef.itemOrder(),
+                                    hydrateTypeRef(spec, paramDef.type()),
+                                    paramDef.defaultValue(),
+                                    paramDef.desc()));
                 });
+                params = Optional.of(Collections.unmodifiableMap(paramsMap));
+            }
+
+            if (results.isPresent()) {
+                var resultsMap = results.get();
+                resultsMap.forEach((resName, resDef) -> {
+                    resultsMap.put(
+                            resName,
+                            new IfaceSpecRI.Func.Result(
+                                    resDef.itemOrder(), hydrateTypeRef(spec, resDef.type()), resDef.desc()));
+                });
+                results = Optional.of(Collections.unmodifiableMap(resultsMap));
+            }
+
+            if (result.isPresent()) {
+                var resDef = result.get();
+                result = Optional.of(new IfaceSpecRI.Func.Result(
+                        resDef.itemOrder(), hydrateTypeRef(spec, resDef.type()), resDef.desc()));
+            }
+
+            if (throwsList.isPresent()) {
+                throwsList = Optional.of(Collections.unmodifiableSet(throwsList.get()));
+            }
+
+            popContext();
+
+            // In-place
+            funcs.put(
+                    funcName,
+                    new IfaceSpecRI.Func(
+                            spec.ifacever(),
+                            funcName,
+                            funcDef.itemOrder(),
+                            params,
+                            results,
+                            result,
+                            funcDef.rawupload(),
+                            funcDef.rawresult(),
+                            throwsList,
+                            funcDef.heavy(),
+                            funcDef.maxreqsize(),
+                            funcDef.maxrspsize(),
+                            funcDef.seclvl(),
+                            funcDef.desc()));
+        });
     }
 
     /**
@@ -1252,31 +1205,29 @@ public final class SpecParserRI implements SpecParser {
         }
 
         // ---
-        var frozen =
-                new Object() {
-                    Map<String, IfaceSpec.Type> types = null;
-                    Map<String, IfaceSpec.Func> funcs = null;
-                    List<IfaceSpec> imports = null;
-                    Set<String> requires = null;
-                };
+        var frozen = new Object() {
+            Map<String, IfaceSpec.Type> types = null;
+            Map<String, IfaceSpec.Func> funcs = null;
+            List<IfaceSpec> imports = null;
+            Set<String> requires = null;
+        };
 
         spec.types().ifPresent(v -> frozen.types = Collections.unmodifiableMap(v));
         spec.funcs().ifPresent(v -> frozen.funcs = Collections.unmodifiableMap(v));
         spec.imports().ifPresent(v -> frozen.imports = Collections.unmodifiableList(v));
         spec.requires().ifPresent(v -> frozen.requires = Collections.unmodifiableSet(v));
 
-        var frozenSpec =
-                new IfaceSpecRI(
-                        spec.ifacever(),
-                        spec.iface(),
-                        spec.version(),
-                        spec.ftn3rev(),
-                        Optional.ofNullable(frozen.types),
-                        Optional.ofNullable(frozen.funcs),
-                        spec.desc(),
-                        spec.inherit(),
-                        Optional.ofNullable(frozen.imports),
-                        Optional.ofNullable(frozen.requires));
+        var frozenSpec = new IfaceSpecRI(
+                spec.ifacever(),
+                spec.iface(),
+                spec.version(),
+                spec.ftn3rev(),
+                Optional.ofNullable(frozen.types),
+                Optional.ofNullable(frozen.funcs),
+                spec.desc(),
+                spec.inherit(),
+                Optional.ofNullable(frozen.imports),
+                Optional.ofNullable(frozen.requires));
 
         if (!validate(frozenSpec, outErrors)) {
             return null;
@@ -1302,16 +1253,15 @@ public final class SpecParserRI implements SpecParser {
 
         // ---
         var type_names = new HashSet<String>();
-        var state =
-                new Object() {
-                    boolean have_maxreqrspsize = false;
-                    boolean have_result_type = false;
-                    boolean have_type_variations = false;
-                    boolean have_string_minmaxlen = false;
-                    boolean have_map_elemtype = false;
-                    boolean have_seclvl = false;
-                    boolean have_heavy = false;
-                };
+        var state = new Object() {
+            boolean have_maxreqrspsize = false;
+            boolean have_result_type = false;
+            boolean have_type_variations = false;
+            boolean have_string_minmaxlen = false;
+            boolean have_map_elemtype = false;
+            boolean have_seclvl = false;
+            boolean have_heavy = false;
+        };
         Consumer<String> inspect_type_name = (typeName) -> {
             type_names.add(typeName);
 
@@ -1335,43 +1285,28 @@ public final class SpecParserRI implements SpecParser {
                 v.forEach(vt -> inspect_type_name.accept(vt.itemName()));
             });
         };
-        spec.inherit()
-                .ifPresent(
-                        inh -> {
-                            inh.ftn3rev()
-                                    .ifPresent(
-                                            rev -> {
-                                                if (ftn3major != rev.major()
-                                                        || ftn3minor < rev.minor()) {
-                                                    addError(
-                                                            "cannot inherit spec of incompatible ftn3rev: ''{0}''",
-                                                            inh.ifacever());
-                                                }
-                                            });
+        spec.inherit().ifPresent(inh -> {
+            inh.ftn3rev().ifPresent(rev -> {
+                if (ftn3major != rev.major() || ftn3minor < rev.minor()) {
+                    addError("cannot inherit spec of incompatible ftn3rev: ''{0}''", inh.ifacever());
+                }
+            });
 
-                            // Assume all dependencies are pre-validated
-                            // validate(inh, outErrors);
-                        });
-        spec.imports()
-                .ifPresent(
-                        imports -> {
-                            imports.forEach(
-                                    imp -> {
-                                        imp.ftn3rev()
-                                                .ifPresent(
-                                                        rev -> {
-                                                            if (ftn3major != rev.major()
-                                                                    || ftn3minor < rev.minor()) {
-                                                                addError(
-                                                                        "cannot import spec of incompatible ftn3rev: ''{0}''",
-                                                                        imp.ifacever());
-                                                            }
-                                                        });
+            // Assume all dependencies are pre-validated
+            // validate(inh, outErrors);
+        });
+        spec.imports().ifPresent(imports -> {
+            imports.forEach(imp -> {
+                imp.ftn3rev().ifPresent(rev -> {
+                    if (ftn3major != rev.major() || ftn3minor < rev.minor()) {
+                        addError("cannot import spec of incompatible ftn3rev: ''{0}''", imp.ifacever());
+                    }
+                });
 
-                                        // Assume all dependencies are pre-validated
-                                        // validate(imp, outErrors);
-                                    });
-                        });
+                // Assume all dependencies are pre-validated
+                // validate(imp, outErrors);
+            });
+        });
         spec.types().ifPresent(types -> {
             types.forEach((typeName, typeDef) -> {
                 pushContext(MessageFormat.format("types[{0}]", typeName));
@@ -1384,12 +1319,12 @@ public final class SpecParserRI implements SpecParser {
                         inspect_type_name.accept(bt.itemName());
                     });
                 });
-                typeDef.fields().ifPresent( fields -> {
+                typeDef.fields().ifPresent(fields -> {
                     fields.forEach((m, f) -> {
                         inspect_type.accept(f.type());
                     });
                 });
-                typeDef.elemtype().ifPresent( elemtype -> {
+                typeDef.elemtype().ifPresent(elemtype -> {
                     inspect_type.accept(elemtype);
                 });
 
@@ -1404,24 +1339,24 @@ public final class SpecParserRI implements SpecParser {
 
                 if (typeDef.min().isPresent() || typeDef.max().isPresent()) {
                     switch (base_type) {
-                    case IfaceSpec.TYPE_integer:
-                    case IfaceSpec.TYPE_number:
-                        break;
-                    default:
-                        addError("''min''/''max'' is supported only for ''number'' and ''integer''");
+                        case IfaceSpec.TYPE_integer:
+                        case IfaceSpec.TYPE_number:
+                            break;
+                        default:
+                            addError("''min''/''max'' is supported only for ''number'' and ''integer''");
                     }
                 }
 
                 if (typeDef.minlen().isPresent() || typeDef.maxlen().isPresent()) {
                     switch (base_type) {
-                    case IfaceSpec.TYPE_array:
-                    case IfaceSpec.TYPE_data:
-                        break;
-                    case IfaceSpec.TYPE_string:
-                        state.have_string_minmaxlen = true;
-                        break;
-                    default:
-                        addError("''minlen''/''maxlen'' is supported only for ''string'', ''array'' and ''data''");
+                        case IfaceSpec.TYPE_array:
+                        case IfaceSpec.TYPE_data:
+                            break;
+                        case IfaceSpec.TYPE_string:
+                            state.have_string_minmaxlen = true;
+                            break;
+                        default:
+                            addError("''minlen''/''maxlen'' is supported only for ''string'', ''array'' and ''data''");
                     }
                 }
 
@@ -1435,23 +1370,23 @@ public final class SpecParserRI implements SpecParser {
 
                 if (typeDef.elemtype().isPresent()) {
                     switch (base_type) {
-                    case IfaceSpec.TYPE_map:
-                        state.have_map_elemtype = true;
-                        break;
-                    case IfaceSpec.TYPE_array:
-                        break;
-                    default:
-                        addError("''elemtype'' is supported only for ''map'' and ''array''");
+                        case IfaceSpec.TYPE_map:
+                            state.have_map_elemtype = true;
+                            break;
+                        case IfaceSpec.TYPE_array:
+                            break;
+                        default:
+                            addError("''elemtype'' is supported only for ''map'' and ''array''");
                     }
                 }
 
                 if (typeDef.items().isPresent()) {
                     switch (base_type) {
-                    case IfaceSpec.TYPE_enum:
-                    case IfaceSpec.TYPE_set:
-                        break;
-                    default:
-                        addError("''items'' is supported only for ''enum'' and ''set''");
+                        case IfaceSpec.TYPE_enum:
+                        case IfaceSpec.TYPE_set:
+                            break;
+                        default:
+                            addError("''items'' is supported only for ''enum'' and ''set''");
                     }
                 }
 
@@ -1473,50 +1408,38 @@ public final class SpecParserRI implements SpecParser {
                 popContext();
             });
         });
-        spec.funcs()
-                .ifPresent(
-                        funcs -> {
-                            funcs.forEach(
-                                    (funcName, funcDef) -> {
-                                        if (funcDef.maxreqsize().isPresent()
-                                                || funcDef.maxrspsize().isPresent()) {
-                                            state.have_maxreqrspsize = true;
-                                        }
-                                        funcDef.params()
-                                                .ifPresent(
-                                                        params -> {
-                                                            params.forEach(
-                                                                    (paramName, paramDef) -> {
-                                                                        inspect_type.accept(paramDef.type());
-                                                                    });
-                                                        });
-                                        funcDef.results()
-                                                .ifPresent(
-                                                        results -> {
-                                                            results.forEach(
-                                                                    (resName, resDef) -> {
-                                                                        inspect_type.accept(resDef.type());
-                                                                    });
-                                                        });
-                                        funcDef.result()
-                                                .ifPresent(
-                                                        r -> {
-                                                            state.have_result_type = true;
+        spec.funcs().ifPresent(funcs -> {
+            funcs.forEach((funcName, funcDef) -> {
+                if (funcDef.maxreqsize().isPresent() || funcDef.maxrspsize().isPresent()) {
+                    state.have_maxreqrspsize = true;
+                }
+                funcDef.params().ifPresent(params -> {
+                    params.forEach((paramName, paramDef) -> {
+                        inspect_type.accept(paramDef.type());
+                    });
+                });
+                funcDef.results().ifPresent(results -> {
+                    results.forEach((resName, resDef) -> {
+                        inspect_type.accept(resDef.type());
+                    });
+                });
+                funcDef.result().ifPresent(r -> {
+                    state.have_result_type = true;
 
-                                                            inspect_type.accept(r.type());
-                                                        });
-                                        if (funcDef.seclvl().isPresent()) {
-                                            state.have_seclvl = true;
-                                        }
-                                        if (funcDef.heavy()) {
-                                            state.have_heavy = true;
-                                        }
-                                    });
-                        });
+                    inspect_type.accept(r.type());
+                });
+                if (funcDef.seclvl().isPresent()) {
+                    state.have_seclvl = true;
+                }
+                if (funcDef.heavy()) {
+                    state.have_heavy = true;
+                }
+            });
+        });
 
         // ---
         if (type_names.contains(IfaceSpec.TYPE_data)
-            && (!spec.requires().isPresent() || !spec.requires().get().contains(IfaceSpec.REQUIRE_BinaryData))) {
+                && (!spec.requires().isPresent() || !spec.requires().get().contains(IfaceSpec.REQUIRE_BinaryData))) {
             addError("''data'' binary type requires ''BinaryData'' constraint");
         }
 

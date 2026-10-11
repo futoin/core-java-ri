@@ -74,7 +74,8 @@ subprojects {
 
         configure<com.diffplug.gradle.spotless.SpotlessExtension> {
             java {
-                googleJavaFormat().aosp().formatJavadoc(false).reflowLongStrings(true)
+                // googleJavaFormat().aosp().formatJavadoc(false)
+                palantirJavaFormat().formatJavadoc(false)
                 formatAnnotations()
             }
         }

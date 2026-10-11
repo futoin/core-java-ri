@@ -51,26 +51,18 @@ class ThrottleRITest {
     // --------------------------------------------------------------------
     @Test
     void invalidArguments() {
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> {
-                    new ThrottleRI(-1);
-                });
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> {
-                    new ThrottleRI(AsyncToolRI.shared(), -1);
-                });
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> {
-                    new ThrottleRI(AsyncToolRI.shared(), 100, -1);
-                });
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> {
-                    new ThrottleRI(AsyncToolRI.shared(), 100, Duration.ofMillis(-1));
-                });
+        assertThrows(IllegalArgumentException.class, () -> {
+            new ThrottleRI(-1);
+        });
+        assertThrows(IllegalArgumentException.class, () -> {
+            new ThrottleRI(AsyncToolRI.shared(), -1);
+        });
+        assertThrows(IllegalArgumentException.class, () -> {
+            new ThrottleRI(AsyncToolRI.shared(), 100, -1);
+        });
+        assertThrows(IllegalArgumentException.class, () -> {
+            new ThrottleRI(AsyncToolRI.shared(), 100, Duration.ofMillis(-1));
+        });
         new ThrottleRI(AsyncToolRI.shared(), 100);
         new ThrottleRI(AsyncToolRI.shared(), 100, 1);
         new ThrottleRI(AsyncToolRI.shared(), 100, Duration.ofMillis(1));
@@ -87,39 +79,31 @@ class ThrottleRITest {
         var counter = new EntryCounter();
         var done = new CompletableFuture<Void>();
 
-        $as.state()
-                .set_catch_trace(
-                        (ex) -> {
-                            ex.printStackTrace(System.err);
-                        });
+        $as.state().set_catch_trace((ex) -> {
+            ex.printStackTrace(System.err);
+        });
 
-        $as.add(
-                (asi) -> {
-                    var p = asi.parallel();
-                    for (int i = 10; i > 0; --i) {
-                        p.sync(
-                                thtl,
-                                (asi2) -> {
-                                    counter.enter();
-                                    asi2.relinquish();
-                                    asi2.add((asi3) -> counter.leave());
-                                });
-                    }
+        $as.add((asi) -> {
+            var p = asi.parallel();
+            for (int i = 10; i > 0; --i) {
+                p.sync(thtl, (asi2) -> {
+                    counter.enter();
+                    asi2.relinquish();
+                    asi2.add((asi3) -> counter.leave());
                 });
+            }
+        });
 
-        $as.add(
-                (asi) -> {
-                    done.complete(null);
-                });
+        $as.add((asi) -> {
+            done.complete(null);
+        });
 
         $as.execute();
 
         if (max < 10) {
-            assertThrows(
-                    TimeoutException.class,
-                    () -> {
-                        done.get(1, TimeUnit.SECONDS);
-                    });
+            assertThrows(TimeoutException.class, () -> {
+                done.get(1, TimeUnit.SECONDS);
+            });
         }
 
         done.get(10 / max, TimeUnit.SECONDS);
@@ -137,38 +121,32 @@ class ThrottleRITest {
         var counter = new EntryCounter();
         var done = new CompletableFuture<Void>();
 
-        $as.state()
-                .set_catch_trace(
-                        (ex) -> {
-                            ex.printStackTrace(System.err);
+        $as.state().set_catch_trace((ex) -> {
+            ex.printStackTrace(System.err);
+        });
+
+        $as.add((asi) -> {
+            var p = asi.parallel();
+            for (int i = 5; i > 0; --i) {
+                p.add(
+                        (asi2) -> {
+                            asi2.sync(thtl, (asi3) -> {
+                                counter.enter();
+                                asi3.relinquish();
+                                asi3.add((asi4) -> counter.leave());
+                            });
+                        },
+                        (asi2, err) -> {
+                            if (err.equals(Error.DefenseRejected)) {
+                                asi2.success();
+                            }
                         });
+            }
+        });
 
-        $as.add(
-                (asi) -> {
-                    var p = asi.parallel();
-                    for (int i = 5; i > 0; --i) {
-                        p.add(
-                                (asi2) -> {
-                                    asi2.sync(
-                                            thtl,
-                                            (asi3) -> {
-                                                counter.enter();
-                                                asi3.relinquish();
-                                                asi3.add((asi4) -> counter.leave());
-                                            });
-                                },
-                                (asi2, err) -> {
-                                    if (err.equals(Error.DefenseRejected)) {
-                                        asi2.success();
-                                    }
-                                });
-                    }
-                });
-
-        $as.add(
-                (asi) -> {
-                    done.complete(null);
-                });
+        $as.add((asi) -> {
+            done.complete(null);
+        });
 
         $as.execute();
 
@@ -187,38 +165,32 @@ class ThrottleRITest {
         var counter = new EntryCounter();
         var done = new CompletableFuture<Void>();
 
-        $as.state()
-                .set_catch_trace(
-                        (ex) -> {
-                            ex.printStackTrace(System.err);
+        $as.state().set_catch_trace((ex) -> {
+            ex.printStackTrace(System.err);
+        });
+
+        $as.add((asi) -> {
+            var p = asi.parallel();
+            for (int i = 5; i > 0; --i) {
+                p.add(
+                        (asi2) -> {
+                            asi2.sync(thtl, (asi3) -> {
+                                counter.enter();
+                                asi3.relinquish();
+                                asi3.add((asi4) -> counter.leave());
+                            });
+                        },
+                        (asi2, err) -> {
+                            if (err.equals(Error.DefenseRejected)) {
+                                asi2.success();
+                            }
                         });
+            }
+        });
 
-        $as.add(
-                (asi) -> {
-                    var p = asi.parallel();
-                    for (int i = 5; i > 0; --i) {
-                        p.add(
-                                (asi2) -> {
-                                    asi2.sync(
-                                            thtl,
-                                            (asi3) -> {
-                                                counter.enter();
-                                                asi3.relinquish();
-                                                asi3.add((asi4) -> counter.leave());
-                                            });
-                                },
-                                (asi2, err) -> {
-                                    if (err.equals(Error.DefenseRejected)) {
-                                        asi2.success();
-                                    }
-                                });
-                    }
-                });
-
-        $as.add(
-                (asi) -> {
-                    done.complete(null);
-                });
+        $as.add((asi) -> {
+            done.complete(null);
+        });
 
         $as.execute();
 
@@ -237,49 +209,42 @@ class ThrottleRITest {
         var counter = new EntryCounter();
         var done = new CompletableFuture<Void>();
 
-        $as.state()
-                .set_catch_trace(
-                        (ex) -> {
-                            ex.printStackTrace(System.err);
-                        });
+        $as.state().set_catch_trace((ex) -> {
+            ex.printStackTrace(System.err);
+        });
 
-        $as.add(
-                (asi) -> {
-                    var p = asi.parallel();
-                    for (int i = 5; i > 0; --i) {
-                        final var idx = i;
-                        p.add(
-                                (asi2) -> {
-                                    asi2.sync(
-                                            thtl,
-                                            (asi3) -> {
-                                                counter.enter();
-                                                if (idx >= 4) {
-                                                    try {
-                                                        Thread.sleep(15);
-                                                    } catch (Exception e) {
-                                                        // pass
-                                                    }
-                                                }
-                                                asi3.relinquish();
-                                                asi3.add(
-                                                        (asi4) -> {
-                                                            counter.leave();
-                                                        });
-                                            });
-                                },
-                                (asi2, err) -> {
-                                    if (err.equals(Error.DefenseRejected)) {
-                                        asi2.success();
+        $as.add((asi) -> {
+            var p = asi.parallel();
+            for (int i = 5; i > 0; --i) {
+                final var idx = i;
+                p.add(
+                        (asi2) -> {
+                            asi2.sync(thtl, (asi3) -> {
+                                counter.enter();
+                                if (idx >= 4) {
+                                    try {
+                                        Thread.sleep(15);
+                                    } catch (Exception e) {
+                                        // pass
                                     }
+                                }
+                                asi3.relinquish();
+                                asi3.add((asi4) -> {
+                                    counter.leave();
                                 });
-                    }
-                });
+                            });
+                        },
+                        (asi2, err) -> {
+                            if (err.equals(Error.DefenseRejected)) {
+                                asi2.success();
+                            }
+                        });
+            }
+        });
 
-        $as.add(
-                (asi) -> {
-                    done.complete(null);
-                });
+        $as.add((asi) -> {
+            done.complete(null);
+        });
 
         var startTs = System.nanoTime();
         $as.execute();
@@ -307,10 +272,9 @@ class ThrottleRITest {
             var done_b = new CompletableFuture<Void>();
             var done_c = new CompletableFuture<Void>();
 
-            AsyncSteps.State.CatchTrace catch_trace =
-                    (asi, ex) -> {
-                        ex.printStackTrace(System.err);
-                    };
+            AsyncSteps.State.CatchTrace catch_trace = (asi, ex) -> {
+                ex.printStackTrace(System.err);
+            };
 
             AsyncSteps $asi_a = new AsyncStepsRI(at_a);
             AsyncSteps $asi_b = new AsyncStepsRI(at_b);
@@ -320,55 +284,43 @@ class ThrottleRITest {
             $asi_b.state().set_catch_trace(catch_trace);
             $asi_c.state().set_catch_trace(catch_trace);
 
-            $asi_a.repeat(
-                    1000,
-                    (asi, i) -> {
-                        asi.add(
-                                (asi2) -> {
-                                    asi2.sync(
-                                            thtl,
-                                            (asi3) -> {
-                                                counter.enter();
-                                                asi3.setCancel((asi4) -> counter.leave());
-                                                asi3.setTimeout(Math.max(i % 10, 1));
-                                            });
-                                },
-                                (asi2, err) -> {
-                                    if (err.equals(Error.Timeout)) {
-                                        asi2.success();
-                                    }
-                                });
-                    });
-            $asi_b.repeat(
-                    1000,
-                    (asi, i) -> {
-                        asi.sync(
-                                thtl,
-                                (asi2) -> {
-                                    counter.enter();
-                                    asi2.add(
-                                            (asi3) -> {
-                                                asi3.setTimeout(Math.max(i % 5, 1));
-                                            },
-                                            (asi3, err) -> {
-                                                counter.leave();
-                                                if (err.equals(Error.Timeout)) {
-                                                    asi3.success();
-                                                }
-                                            });
-                                });
-                    });
-            $asi_c.repeat(
-                    1000,
-                    (asi, i) -> {
-                        asi.sync(
-                                thtl,
-                                (asi2) -> {
-                                    counter.enter();
-                                    asi2.relinquish();
-                                    asi2.add((asi3) -> counter.leave());
-                                });
-                    });
+            $asi_a.repeat(1000, (asi, i) -> {
+                asi.add(
+                        (asi2) -> {
+                            asi2.sync(thtl, (asi3) -> {
+                                counter.enter();
+                                asi3.setCancel((asi4) -> counter.leave());
+                                asi3.setTimeout(Math.max(i % 10, 1));
+                            });
+                        },
+                        (asi2, err) -> {
+                            if (err.equals(Error.Timeout)) {
+                                asi2.success();
+                            }
+                        });
+            });
+            $asi_b.repeat(1000, (asi, i) -> {
+                asi.sync(thtl, (asi2) -> {
+                    counter.enter();
+                    asi2.add(
+                            (asi3) -> {
+                                asi3.setTimeout(Math.max(i % 5, 1));
+                            },
+                            (asi3, err) -> {
+                                counter.leave();
+                                if (err.equals(Error.Timeout)) {
+                                    asi3.success();
+                                }
+                            });
+                });
+            });
+            $asi_c.repeat(1000, (asi, i) -> {
+                asi.sync(thtl, (asi2) -> {
+                    counter.enter();
+                    asi2.relinquish();
+                    asi2.add((asi3) -> counter.leave());
+                });
+            });
 
             $asi_a.add((asi) -> done_a.complete(null));
             $asi_b.add((asi) -> done_b.complete(null));

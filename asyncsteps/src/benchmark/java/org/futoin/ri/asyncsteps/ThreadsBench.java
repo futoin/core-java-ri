@@ -27,14 +27,8 @@ import org.openjdk.jmh.infra.Blackhole;
 @Threads(value = 1)
 @Fork(value = 1)
 @Timeout(time = 900, timeUnit = TimeUnit.SECONDS)
-@Measurement(
-        iterations = BenchBase.Measure_ITER,
-        time = BenchBase.Measure_TIME,
-        timeUnit = TimeUnit.SECONDS)
-@Warmup(
-        iterations = BenchBase.Warmup_ITER,
-        time = BenchBase.Warmup_TIME,
-        timeUnit = TimeUnit.SECONDS)
+@Measurement(iterations = BenchBase.Measure_ITER, time = BenchBase.Measure_TIME, timeUnit = TimeUnit.SECONDS)
+@Warmup(iterations = BenchBase.Warmup_ITER, time = BenchBase.Warmup_TIME, timeUnit = TimeUnit.SECONDS)
 public class ThreadsBench extends BenchBase {
     @Benchmark
     @BenchmarkMode(Mode.Throughput)
@@ -53,22 +47,19 @@ public class ThreadsBench extends BenchBase {
         for (int i = ThreadsParallel_COUNT / ThreadsParallel_LIMIT; i >= 0; --i) {
             var threads = new ArrayDeque<Thread>();
             for (int j = ThreadsParallel_LIMIT; j > 0; --j) {
-                var t =
-                        Thread.ofPlatform()
-                                .start(
-                                        () -> {
-                                            var f = new CompletableFuture<Integer>();
-                                            synchronized (stack) {
-                                                stack.add(f);
-                                            }
-                                            try {
-                                                if (remaining.addAndGet(-f.get()) == 0) {
-                                                    done.complete(null);
-                                                }
-                                            } catch (Exception e) {
-                                                throw new RuntimeException(e);
-                                            }
-                                        });
+                var t = Thread.ofPlatform().start(() -> {
+                    var f = new CompletableFuture<Integer>();
+                    synchronized (stack) {
+                        stack.add(f);
+                    }
+                    try {
+                        if (remaining.addAndGet(-f.get()) == 0) {
+                            done.complete(null);
+                        }
+                    } catch (Exception e) {
+                        throw new RuntimeException(e);
+                    }
+                });
                 threads.add(t);
             }
 
@@ -88,14 +79,13 @@ public class ThreadsBench extends BenchBase {
             }
 
             // Resources get exhausted otherwise even with daemon()
-            threads.forEach(
-                    (t) -> {
-                        try {
-                            t.join();
-                        } catch (Exception ex) {
-                            throw new RuntimeException(ex);
-                        }
-                    });
+            threads.forEach((t) -> {
+                try {
+                    t.join();
+                } catch (Exception ex) {
+                    throw new RuntimeException(ex);
+                }
+            });
         }
 
         done.get();
@@ -113,27 +103,24 @@ public class ThreadsBench extends BenchBase {
         var threads = new ArrayDeque<Thread>();
 
         for (int i = ThreadsParallel_LIMIT; i > 0; --i) {
-            var t =
-                    Thread.ofPlatform()
-                            .start(
-                                    () -> {
-                                        for (; ; ) {
-                                            if (remaining.get() <= 0) {
-                                                break;
-                                            }
-                                            var f = new CompletableFuture<Integer>();
-                                            synchronized (stack) {
-                                                stack.add(f);
-                                            }
-                                            try {
-                                                if (remaining.addAndGet(-f.get()) == 0) {
-                                                    done.complete(null);
-                                                }
-                                            } catch (Exception e) {
-                                                throw new RuntimeException(e);
-                                            }
-                                        }
-                                    });
+            var t = Thread.ofPlatform().start(() -> {
+                for (; ; ) {
+                    if (remaining.get() <= 0) {
+                        break;
+                    }
+                    var f = new CompletableFuture<Integer>();
+                    synchronized (stack) {
+                        stack.add(f);
+                    }
+                    try {
+                        if (remaining.addAndGet(-f.get()) == 0) {
+                            done.complete(null);
+                        }
+                    } catch (Exception e) {
+                        throw new RuntimeException(e);
+                    }
+                }
+            });
             threads.add(t);
         }
 
@@ -159,14 +146,13 @@ public class ThreadsBench extends BenchBase {
         }
 
         // Resources get exhausted otherwise even with daemon()
-        threads.forEach(
-                (t) -> {
-                    try {
-                        t.join();
-                    } catch (Exception ex) {
-                        throw new RuntimeException(ex);
-                    }
-                });
+        threads.forEach((t) -> {
+            try {
+                t.join();
+            } catch (Exception ex) {
+                throw new RuntimeException(ex);
+            }
+        });
 
         blackhole.consume(remaining);
     }

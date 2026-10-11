@@ -52,14 +52,12 @@ class AsyncToolRITest {
         var f = new CompletableFuture<Void>();
         var at = AsyncToolRI.shared();
 
-        at.immediate(
-                () -> {
-                    throw new RuntimeException("TestVerboseError");
-                });
-        at.immediate(
-                () -> {
-                    f.complete(null);
-                });
+        at.immediate(() -> {
+            throw new RuntimeException("TestVerboseError");
+        });
+        at.immediate(() -> {
+            f.complete(null);
+        });
 
         f.get(1, TimeUnit.SECONDS);
     }
@@ -87,24 +85,16 @@ class AsyncToolRITest {
     @Test
     void cancel_iterate() throws Exception {
         try (var at = new AsyncToolRI(() -> {})) {
-            var imm =
-                    at.immediate(
-                            () -> {
-                                throw new RuntimeException("Must not be executed imm");
-                            });
+            var imm = at.immediate(() -> {
+                throw new RuntimeException("Must not be executed imm");
+            });
             at.immediate(() -> {});
-            var defer =
-                    at.deferred(
-                            300,
-                            () -> {
-                                throw new RuntimeException("Must not be executed defer");
-                            });
-            var defer2 =
-                    at.deferred(
-                            150,
-                            () -> {
-                                throw new RuntimeException("Must not be executed defer2");
-                            });
+            var defer = at.deferred(300, () -> {
+                throw new RuntimeException("Must not be executed defer");
+            });
+            var defer2 = at.deferred(150, () -> {
+                throw new RuntimeException("Must not be executed defer2");
+            });
             at.deferred(500, () -> {});
             at.deferred(200, () -> {});
 
@@ -130,10 +120,9 @@ class AsyncToolRITest {
             assertFalse(res.haveWork());
             assertEquals(0, res.delayNs());
 
-            at.immediate(
-                    () -> {
-                        at.immediate(() -> {});
-                    });
+            at.immediate(() -> {
+                at.immediate(() -> {});
+            });
 
             res = at.iterate();
             assertTrue(res.haveWork());
@@ -147,11 +136,9 @@ class AsyncToolRITest {
 
     @Test
     void foreignIterate() {
-        assertThrows(
-                RuntimeException.class,
-                () -> {
-                    ((AsyncToolRI) AsyncToolRI.shared()).iterate();
-                });
+        assertThrows(RuntimeException.class, () -> {
+            ((AsyncToolRI) AsyncToolRI.shared()).iterate();
+        });
     }
 
     @Test
@@ -160,77 +147,59 @@ class AsyncToolRITest {
         AsyncToolRI.shared().immediate(() -> f.complete(new AsyncToolRI(() -> {})));
         var at = f.get();
 
-        assertThrows(
-                RuntimeException.class,
-                () -> {
-                    at.shutdown();
-                });
+        assertThrows(RuntimeException.class, () -> {
+            at.shutdown();
+        });
     }
 
     @Test
     void foreignHandle() {
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> {
-                    try (var at1 = new AsyncToolRI(() -> {});
-                            var at2 = new AsyncToolRI(() -> {})) {
-                        at2.cancel(at1.immediate(() -> {}));
-                    }
-                });
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> {
-                    try (var at1 = new AsyncToolRI(() -> {});
-                            var at2 = new AsyncToolRI(() -> {})) {
-                        at2.cancel(at1.deferred(100, () -> {}));
-                    }
-                });
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> {
-                    try (var at1 = new AsyncToolRI(() -> {});
-                            var at2 = new AsyncToolRI(() -> {})) {
-                        at2.is_valid(at1.immediate(() -> {}));
-                    }
-                });
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> {
-                    try (var at1 = new AsyncToolRI(() -> {});
-                            var at2 = new AsyncToolRI(() -> {})) {
-                        at2.is_valid(at1.deferred(100, () -> {}));
-                    }
-                });
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> {
-                    AsyncToolRI.shared()
-                            .cancel(
-                                    new AsyncToolRI.Handle() {
-                                        @Override
-                                        public void cancel() {}
+        assertThrows(IllegalArgumentException.class, () -> {
+            try (var at1 = new AsyncToolRI(() -> {});
+                    var at2 = new AsyncToolRI(() -> {})) {
+                at2.cancel(at1.immediate(() -> {}));
+            }
+        });
+        assertThrows(IllegalArgumentException.class, () -> {
+            try (var at1 = new AsyncToolRI(() -> {});
+                    var at2 = new AsyncToolRI(() -> {})) {
+                at2.cancel(at1.deferred(100, () -> {}));
+            }
+        });
+        assertThrows(IllegalArgumentException.class, () -> {
+            try (var at1 = new AsyncToolRI(() -> {});
+                    var at2 = new AsyncToolRI(() -> {})) {
+                at2.is_valid(at1.immediate(() -> {}));
+            }
+        });
+        assertThrows(IllegalArgumentException.class, () -> {
+            try (var at1 = new AsyncToolRI(() -> {});
+                    var at2 = new AsyncToolRI(() -> {})) {
+                at2.is_valid(at1.deferred(100, () -> {}));
+            }
+        });
+        assertThrows(IllegalArgumentException.class, () -> {
+            AsyncToolRI.shared().cancel(new AsyncToolRI.Handle() {
+                @Override
+                public void cancel() {}
 
-                                        @Override
-                                        public boolean is_valid() {
-                                            return false;
-                                        }
-                                    });
-                });
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> {
-                    AsyncToolRI.shared()
-                            .is_valid(
-                                    new AsyncToolRI.Handle() {
-                                        @Override
-                                        public void cancel() {}
+                @Override
+                public boolean is_valid() {
+                    return false;
+                }
+            });
+        });
+        assertThrows(IllegalArgumentException.class, () -> {
+            AsyncToolRI.shared().is_valid(new AsyncToolRI.Handle() {
+                @Override
+                public void cancel() {}
 
-                                        @Override
-                                        public boolean is_valid() {
-                                            return false;
-                                        }
-                                    });
-                });
+                @Override
+                public boolean is_valid() {
+                    return false;
+                }
+            });
+        });
     }
 
     static class Handle {

@@ -52,46 +52,37 @@ class LimiterRITest {
     @ValueSource(ints = {3, 7, 10})
     void singleThread(int max) throws Throwable {
         AsyncSteps $as = new AsyncStepsRI();
-        Limiter lmt =
-                new LimiterRI(
-                        (new Limiter.Options()).withConcurrent(max).withRate(max).withBurst(-1));
+        Limiter lmt = new LimiterRI(
+                (new Limiter.Options()).withConcurrent(max).withRate(max).withBurst(-1));
 
         var counter = new EntryCounter();
         var done = new CompletableFuture<Void>();
 
-        $as.state()
-                .set_catch_trace(
-                        (ex) -> {
-                            ex.printStackTrace(System.err);
-                        });
+        $as.state().set_catch_trace((ex) -> {
+            ex.printStackTrace(System.err);
+        });
 
-        $as.add(
-                (asi) -> {
-                    var p = asi.parallel();
-                    for (int i = 10; i > 0; --i) {
-                        p.sync(
-                                lmt,
-                                (asi2) -> {
-                                    counter.enter();
-                                    asi2.relinquish();
-                                    asi2.add((asi3) -> counter.leave());
-                                });
-                    }
+        $as.add((asi) -> {
+            var p = asi.parallel();
+            for (int i = 10; i > 0; --i) {
+                p.sync(lmt, (asi2) -> {
+                    counter.enter();
+                    asi2.relinquish();
+                    asi2.add((asi3) -> counter.leave());
                 });
+            }
+        });
 
-        $as.add(
-                (asi) -> {
-                    done.complete(null);
-                });
+        $as.add((asi) -> {
+            done.complete(null);
+        });
 
         $as.execute();
 
         if (max < 10) {
-            assertThrows(
-                    TimeoutException.class,
-                    () -> {
-                        done.get(1, TimeUnit.SECONDS);
-                    });
+            assertThrows(TimeoutException.class, () -> {
+                done.get(1, TimeUnit.SECONDS);
+            });
         }
 
         done.get(10 / max, TimeUnit.SECONDS);
@@ -109,22 +100,19 @@ class LimiterRITest {
             var COUNT = 1000;
             var CONCURRENT = 2;
 
-            Limiter lmt =
-                    new LimiterRI(
-                            (new Limiter.Options())
-                                    .withConcurrent(CONCURRENT)
-                                    .withRate(11)
-                                    .withPeriod(1)
-                                    .withBurst(-1));
+            Limiter lmt = new LimiterRI((new Limiter.Options())
+                    .withConcurrent(CONCURRENT)
+                    .withRate(11)
+                    .withPeriod(1)
+                    .withBurst(-1));
 
             var counter = new EntryCounter();
             var done_a = new CompletableFuture<Void>();
             var done_b = new CompletableFuture<Void>();
             var done_c = new CompletableFuture<Void>();
-            AsyncSteps.State.CatchTrace catch_trace =
-                    (asi, ex) -> {
-                        ex.printStackTrace(System.err);
-                    };
+            AsyncSteps.State.CatchTrace catch_trace = (asi, ex) -> {
+                ex.printStackTrace(System.err);
+            };
 
             AsyncSteps $asi_a = new AsyncStepsRI(at_a);
             AsyncSteps $asi_b = new AsyncStepsRI(at_b);
@@ -134,64 +122,49 @@ class LimiterRITest {
             $asi_b.state().set_catch_trace(catch_trace);
             $asi_c.state().set_catch_trace(catch_trace);
 
-            $asi_a.repeat(
-                    COUNT,
-                    (asi, i) -> {
-                        asi.add(
-                                (asi2) -> {
-                                    asi2.sync(
-                                            lmt,
-                                            (asi3) -> {
-                                                counter.enter();
-                                                asi3.setCancel(
-                                                        (asi4) -> {
-                                                            counter.leave();
-                                                        });
-                                                asi3.setTimeout(Math.max(i % 10, 1));
-                                            });
-                                },
-                                (asi2, err) -> {
-                                    if (err.equals(Error.Timeout)) {
-                                        asi2.success();
-                                    }
+            $asi_a.repeat(COUNT, (asi, i) -> {
+                asi.add(
+                        (asi2) -> {
+                            asi2.sync(lmt, (asi3) -> {
+                                counter.enter();
+                                asi3.setCancel((asi4) -> {
+                                    counter.leave();
                                 });
+                                asi3.setTimeout(Math.max(i % 10, 1));
+                            });
+                        },
+                        (asi2, err) -> {
+                            if (err.equals(Error.Timeout)) {
+                                asi2.success();
+                            }
+                        });
+            });
+            $asi_b.repeat(COUNT, (asi, i) -> {
+                asi.sync(lmt, (asi2) -> {
+                    counter.enter();
+                    asi2.add(
+                            (asi3) -> {
+                                asi3.setTimeout(Math.max(i % 5, 1));
+                            },
+                            (asi3, err) -> {
+                                if (err.equals(Error.Timeout)) {
+                                    asi3.success();
+                                }
+                            });
+                    asi2.add((asi3) -> {
+                        counter.leave();
                     });
-            $asi_b.repeat(
-                    COUNT,
-                    (asi, i) -> {
-                        asi.sync(
-                                lmt,
-                                (asi2) -> {
-                                    counter.enter();
-                                    asi2.add(
-                                            (asi3) -> {
-                                                asi3.setTimeout(Math.max(i % 5, 1));
-                                            },
-                                            (asi3, err) -> {
-                                                if (err.equals(Error.Timeout)) {
-                                                    asi3.success();
-                                                }
-                                            });
-                                    asi2.add(
-                                            (asi3) -> {
-                                                counter.leave();
-                                            });
-                                });
+                });
+            });
+            $asi_c.repeat(COUNT, (asi, i) -> {
+                asi.sync(lmt, (asi2) -> {
+                    counter.enter();
+                    asi2.relinquish();
+                    asi2.add((asi3) -> {
+                        counter.leave();
                     });
-            $asi_c.repeat(
-                    COUNT,
-                    (asi, i) -> {
-                        asi.sync(
-                                lmt,
-                                (asi2) -> {
-                                    counter.enter();
-                                    asi2.relinquish();
-                                    asi2.add(
-                                            (asi3) -> {
-                                                counter.leave();
-                                            });
-                                });
-                    });
+                });
+            });
 
             $asi_a.add((asi) -> done_a.complete(null));
             $asi_b.add((asi) -> done_b.complete(null));

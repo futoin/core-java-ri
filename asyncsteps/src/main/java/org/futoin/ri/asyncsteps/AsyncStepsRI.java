@@ -128,10 +128,9 @@ public final class AsyncStepsRI implements AsyncSteps {
         Throwable last_exception_;
 
         /** Tracer for any exception caught during step execution */
-        CatchTrace catch_trace_ =
-                (asi, ex) -> {
-                    last_exception_ = ex;
-                };
+        CatchTrace catch_trace_ = (asi, ex) -> {
+            last_exception_ = ex;
+        };
 
         /** Handler for unhandled errors when unwinding steps. */
         UnhandledError unhandled_error_;
@@ -267,28 +266,25 @@ public final class AsyncStepsRI implements AsyncSteps {
 
         @Override
         public AsyncSteps syncRaw(ISync obj, ExecuteCallback exec_cb, ErrorCallback error_cb) {
-            addRaw(
-                    (asi, nextArgs) -> {
-                        obj.lock(asi);
+            addRaw((asi, nextArgs) -> {
+                obj.lock(asi);
 
-                        if (error_code_ == null) {
-                            asi.setCancel(
-                                    (asi2) -> {
-                                        obj.unlock(asi2);
-                                    });
-
-                            asi.addRaw(
-                                    (asi2, noArgs) -> {
-                                        exec_cb.call(asi2, nextArgs);
-                                    },
-                                    error_cb);
-                            asi.addRaw(
-                                    (asi2, outArgs) -> {
-                                        obj.unlock(asi2);
-                                        asi2.success(outArgs.args);
-                                    });
-                        }
+                if (error_code_ == null) {
+                    asi.setCancel((asi2) -> {
+                        obj.unlock(asi2);
                     });
+
+                    asi.addRaw(
+                            (asi2, noArgs) -> {
+                                exec_cb.call(asi2, nextArgs);
+                            },
+                            error_cb);
+                    asi.addRaw((asi2, outArgs) -> {
+                        obj.unlock(asi2);
+                        asi2.success(outArgs.args);
+                    });
+                }
+            });
 
             return this;
         }
@@ -326,12 +322,11 @@ public final class AsyncStepsRI implements AsyncSteps {
             if (async_tool_.is_same_thread()) {
                 handle_success_sync(this, args);
             } else {
-                async_tool_.immediate(
-                        () -> {
-                            if (exec_top_ == this) {
-                                handle_success_sync(this, args);
-                            }
-                        });
+                async_tool_.immediate(() -> {
+                    if (exec_top_ == this) {
+                        handle_success_sync(this, args);
+                    }
+                });
             }
         }
 
@@ -340,12 +335,11 @@ public final class AsyncStepsRI implements AsyncSteps {
             if (async_tool_.is_same_thread()) {
                 handle_error_sync(this, error_code, error_info, !in_exec_);
             } else {
-                async_tool_.immediate(
-                        () -> {
-                            if (exec_top_ == this) {
-                                handle_error_sync(this, error_code, error_info, true);
-                            }
-                        });
+                async_tool_.immediate(() -> {
+                    if (exec_top_ == this) {
+                        handle_error_sync(this, error_code, error_info, true);
+                    }
+                });
             }
         }
 
@@ -376,21 +370,18 @@ public final class AsyncStepsRI implements AsyncSteps {
                 throw new IllegalStateException("setTimeout() call on protector");
             }
 
-            limit_handle_ =
-                    async_tool_.deferred(
-                            timeout_ms,
-                            () -> {
-                                if (exec_top_ != null) {
-                                    var eh = exec_handle_;
+            limit_handle_ = async_tool_.deferred(timeout_ms, () -> {
+                if (exec_top_ != null) {
+                    var eh = exec_handle_;
 
-                                    if (eh != null) {
-                                        eh.cancel();
-                                        exec_handle_ = null;
-                                    }
+                    if (eh != null) {
+                        eh.cancel();
+                        exec_handle_ = null;
+                    }
 
-                                    exec_top_.errorNoThrow(Error.Timeout);
-                                }
-                            });
+                    exec_top_.errorNoThrow(Error.Timeout);
+                }
+            });
         }
 
         @Override
@@ -442,17 +433,13 @@ public final class AsyncStepsRI implements AsyncSteps {
 
                             var error_info = state_.error_info_;
 
-                            if (error_info == null
-                                    || error_info.length() == 0
-                                    || error_info.equals(label)) {
+                            if (error_info == null || error_info.length() == 0 || error_info.equals(label)) {
                                 asi.success();
                             }
                         } else if (error.equals(Error.LoopCont)) {
                             var error_info = state_.error_info_;
 
-                            if (error_info == null
-                                    || error_info.length() == 0
-                                    || error_info.equals(label)) {
+                            if (error_info == null || error_info.length() == 0 || error_info.equals(label)) {
                                 asi.success();
                             } else {
                                 ++sub_queue_front_;
@@ -480,10 +467,9 @@ public final class AsyncStepsRI implements AsyncSteps {
 
         @Override
         public <V> void forEach(Iterator<V> iter, ForEachIterCallback<V> func, String label) {
-            var loopState =
-                    new Object() {
-                        public long counter = 0;
-                    };
+            var loopState = new Object() {
+                public long counter = 0;
+            };
 
             loop(
                     (asi) -> {
@@ -498,10 +484,9 @@ public final class AsyncStepsRI implements AsyncSteps {
 
         @Override
         public void repeat(long count, RepeatCallback func, String label) {
-            var loopState =
-                    new Object() {
-                        public long counter = 0;
-                    };
+            var loopState = new Object() {
+                public long counter = 0;
+            };
 
             loop(
                     (asi) -> {
@@ -541,22 +526,20 @@ public final class AsyncStepsRI implements AsyncSteps {
                             return;
                         }
 
-                        on_parallel_error_ =
-                                (inner_asi, error) -> {
-                                    for (var s : steps_) {
-                                        s.cancel();
-                                    }
-                                    asi.errorNoThrow(error, state_.error_info_);
-                                };
+                        on_parallel_error_ = (inner_asi, error) -> {
+                            for (var s : steps_) {
+                                s.cancel();
+                            }
+                            asi.errorNoThrow(error, state_.error_info_);
+                        };
 
                         for (var s : steps_) {
-                            s.add(
-                                    (inner_asi) -> {
-                                        ++on_complete_count_;
-                                        if (on_complete_count_ == steps_.size()) {
-                                            asi.success();
-                                        }
-                                    });
+                            s.add((inner_asi) -> {
+                                ++on_complete_count_;
+                                if (on_complete_count_ == steps_.size()) {
+                                    asi.success();
+                                }
+                            });
                             s.execute();
                         }
 
@@ -575,21 +558,18 @@ public final class AsyncStepsRI implements AsyncSteps {
             }
 
             var step = new AsyncStepsRI(state_, async_tool_, true);
-            step.addRaw(
-                    exec_cb,
-                    (asi, error) -> {
-                        // Dynamically set
-                        on_parallel_error_.call(asi, error);
-                    });
+            step.addRaw(exec_cb, (asi, error) -> {
+                // Dynamically set
+                on_parallel_error_.call(asi, error);
+            });
             steps_.add(step);
         }
 
         @Override
         public AsyncSteps addRaw(ExecuteCallback exec_cb, ErrorCallback error_cb) {
-            addCommon(
-                    (asi, args) -> {
-                        asi.addRaw(exec_cb, error_cb);
-                    });
+            addCommon((asi, args) -> {
+                asi.addRaw(exec_cb, error_cb);
+            });
             return this;
         }
 
@@ -610,10 +590,9 @@ public final class AsyncStepsRI implements AsyncSteps {
 
         @Override
         public AsyncSteps syncRaw(ISync obj, ExecuteCallback exec_cb, ErrorCallback error_cb) {
-            addCommon(
-                    (asi, args) -> {
-                        asi.syncRaw(obj, exec_cb, error_cb);
-                    });
+            addCommon((asi, args) -> {
+                asi.syncRaw(obj, exec_cb, error_cb);
+            });
             return this;
         }
 
@@ -679,34 +658,30 @@ public final class AsyncStepsRI implements AsyncSteps {
 
         @Override
         public void loop(LoopCallback func, String label) {
-            addCommon(
-                    (asi, args) -> {
-                        asi.loop(func, label);
-                    });
+            addCommon((asi, args) -> {
+                asi.loop(func, label);
+            });
         }
 
         @Override
         public <K, V> void forEach(Map<K, V> map, ForEachMapCallback<K, V> func, String label) {
-            addCommon(
-                    (asi, args) -> {
-                        asi.<K, V>forEach(map, func, label);
-                    });
+            addCommon((asi, args) -> {
+                asi.<K, V>forEach(map, func, label);
+            });
         }
 
         @Override
         public <V> void forEach(Iterator<V> iter, ForEachIterCallback<V> func, String label) {
-            addCommon(
-                    (asi, args) -> {
-                        asi.<V>forEach(iter, func, label);
-                    });
+            addCommon((asi, args) -> {
+                asi.<V>forEach(iter, func, label);
+            });
         }
 
         @Override
         public void repeat(long count, RepeatCallback func, String label) {
-            addCommon(
-                    (asi, args) -> {
-                        asi.repeat(count, func, label);
-                    });
+            addCommon((asi, args) -> {
+                asi.repeat(count, func, label);
+            });
         }
 
         @Override
@@ -790,24 +765,23 @@ public final class AsyncStepsRI implements AsyncSteps {
         state_ = state;
         async_tool_ = async_tool;
 
-        ErrorCallback overall_error_handler =
-                is_sub_step
-                        ? null
-                        : (asi, error) -> {
-                            var unhandled_error = state.unhandled_error_;
+        ErrorCallback overall_error_handler = is_sub_step
+                ? null
+                : (asi, error) -> {
+                    var unhandled_error = state.unhandled_error_;
 
-                            if (unhandled_error != null) {
-                                unhandled_error.call(AsyncStepsRI.this, error);
-                            } else {
-                                System.err.println("AsyncStepsRI unhandled error: " + error);
+                    if (unhandled_error != null) {
+                        unhandled_error.call(AsyncStepsRI.this, error);
+                    } else {
+                        System.err.println("AsyncStepsRI unhandled error: " + error);
 
-                                var last_exception = state.last_exception_;
+                        var last_exception = state.last_exception_;
 
-                                if (last_exception != null) {
-                                    last_exception.printStackTrace(System.err);
-                                }
-                            }
-                        };
+                        if (last_exception != null) {
+                            last_exception.printStackTrace(System.err);
+                        }
+                    }
+                };
         var root = new Protector(null, null, overall_error_handler);
         var stack = new ArrayList<Protector>();
         stack.add(root);
@@ -1106,8 +1080,7 @@ public final class AsyncStepsRI implements AsyncSteps {
      * @param error_info ignore
      * @param unwind ignore
      */
-    private void handle_error_sync(
-            Protector current, String error_code, String error_info, boolean unwind) {
+    private void handle_error_sync(Protector current, String error_code, String error_info, boolean unwind) {
         if (current != exec_top_) {
             throw new IllegalStateException("error*() out of order");
         }

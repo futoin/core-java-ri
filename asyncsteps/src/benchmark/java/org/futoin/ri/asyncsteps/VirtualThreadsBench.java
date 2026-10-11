@@ -29,14 +29,8 @@ import org.openjdk.jmh.infra.Blackhole;
         value = 1,
         jvmArgsAppend = {"-Djdk.virtualThreadScheduler.parallelism=1"})
 @Timeout(time = 90, timeUnit = TimeUnit.SECONDS)
-@Measurement(
-        iterations = BenchBase.Measure_ITER,
-        time = BenchBase.Measure_TIME,
-        timeUnit = TimeUnit.SECONDS)
-@Warmup(
-        iterations = BenchBase.Warmup_ITER,
-        time = BenchBase.Warmup_TIME,
-        timeUnit = TimeUnit.SECONDS)
+@Measurement(iterations = BenchBase.Measure_ITER, time = BenchBase.Measure_TIME, timeUnit = TimeUnit.SECONDS)
+@Warmup(iterations = BenchBase.Warmup_ITER, time = BenchBase.Warmup_TIME, timeUnit = TimeUnit.SECONDS)
 public class VirtualThreadsBench extends BenchBase {
     @Benchmark
     @BenchmarkMode(Mode.Throughput)
@@ -55,54 +49,49 @@ public class VirtualThreadsBench extends BenchBase {
         for (int i = Parallel_COUNT / Parallel_LIMIT; i >= 0; --i) {
             var threads = new ArrayDeque<Thread>();
             for (int j = Parallel_LIMIT; j > 0; --j) {
-                var t =
-                        Thread.ofVirtual()
-                                .start(
-                                        () -> {
-                                            var f = new CompletableFuture<Integer>();
-                                            /*synchronized (stack)*/ {
-                                                stack.add(f);
-                                            }
-                                            try {
-                                                if (remaining.addAndGet(-f.get()) == 0) {
-                                                    done.complete(null);
-                                                }
-                                            } catch (Exception e) {
-                                                throw new RuntimeException(e);
-                                            }
-                                        });
+                var t = Thread.ofVirtual().start(() -> {
+                    var f = new CompletableFuture<Integer>();
+                    /*synchronized (stack)*/ {
+                        stack.add(f);
+                    }
+                    try {
+                        if (remaining.addAndGet(-f.get()) == 0) {
+                            done.complete(null);
+                        }
+                    } catch (Exception e) {
+                        throw new RuntimeException(e);
+                    }
+                });
                 threads.add(t);
             }
 
             Thread.ofVirtual()
-                    .start(
-                            () -> {
-                                for (int j = Parallel_LIMIT; j > 0; --j) {
-                                    for (; ; ) {
-                                        CompletableFuture<Integer> f;
-                                        /*synchronized (stack)*/ {
-                                            f = stack.poll();
-                                        }
-                                        if (f != null) {
-                                            f.complete(1);
-                                            break;
-                                        } else {
-                                            Thread.yield();
-                                        }
-                                    }
+                    .start(() -> {
+                        for (int j = Parallel_LIMIT; j > 0; --j) {
+                            for (; ; ) {
+                                CompletableFuture<Integer> f;
+                                /*synchronized (stack)*/ {
+                                    f = stack.poll();
                                 }
-                            })
+                                if (f != null) {
+                                    f.complete(1);
+                                    break;
+                                } else {
+                                    Thread.yield();
+                                }
+                            }
+                        }
+                    })
                     .join();
 
             // Resources get exhausted otherwise
-            threads.forEach(
-                    (t) -> {
-                        try {
-                            t.join();
-                        } catch (Exception ex) {
-                            throw new RuntimeException(ex);
-                        }
-                    });
+            threads.forEach((t) -> {
+                try {
+                    t.join();
+                } catch (Exception ex) {
+                    throw new RuntimeException(ex);
+                }
+            });
         }
 
         done.get();
@@ -120,48 +109,44 @@ public class VirtualThreadsBench extends BenchBase {
         var threads = new ArrayDeque<Thread>();
 
         for (int i = Parallel_LIMIT; i > 0; --i) {
-            var t =
-                    Thread.ofVirtual()
-                            .start(
-                                    () -> {
-                                        for (; ; ) {
-                                            if (remaining.get() <= 0) {
-                                                break;
-                                            }
-                                            var f = new CompletableFuture<Integer>();
-                                            /*synchronized (stack)*/ {
-                                                stack.add(f);
-                                            }
-                                            try {
-                                                if (remaining.addAndGet(-f.get()) == 0) {
-                                                    done.complete(null);
-                                                }
-                                            } catch (Exception e) {
-                                                throw new RuntimeException(e);
-                                            }
-                                        }
-                                    });
+            var t = Thread.ofVirtual().start(() -> {
+                for (; ; ) {
+                    if (remaining.get() <= 0) {
+                        break;
+                    }
+                    var f = new CompletableFuture<Integer>();
+                    /*synchronized (stack)*/ {
+                        stack.add(f);
+                    }
+                    try {
+                        if (remaining.addAndGet(-f.get()) == 0) {
+                            done.complete(null);
+                        }
+                    } catch (Exception e) {
+                        throw new RuntimeException(e);
+                    }
+                }
+            });
             threads.add(t);
         }
 
         Thread.ofVirtual()
-                .start(
-                        () -> {
-                            for (int j = ParallelWaitLoop_COUNT; j > 0; --j) {
-                                for (; ; ) {
-                                    CompletableFuture<Integer> f;
-                                    /*synchronized (stack)*/ {
-                                        f = stack.poll();
-                                    }
-                                    if (f != null) {
-                                        f.complete(1);
-                                        break;
-                                    } else {
-                                        Thread.yield();
-                                    }
-                                }
+                .start(() -> {
+                    for (int j = ParallelWaitLoop_COUNT; j > 0; --j) {
+                        for (; ; ) {
+                            CompletableFuture<Integer> f;
+                            /*synchronized (stack)*/ {
+                                f = stack.poll();
                             }
-                        })
+                            if (f != null) {
+                                f.complete(1);
+                                break;
+                            } else {
+                                Thread.yield();
+                            }
+                        }
+                    }
+                })
                 .join();
 
         done.get();
@@ -171,14 +156,13 @@ public class VirtualThreadsBench extends BenchBase {
         }
 
         // Resources get exhausted otherwise
-        threads.forEach(
-                (t) -> {
-                    try {
-                        t.join();
-                    } catch (Exception ex) {
-                        throw new RuntimeException(ex);
-                    }
-                });
+        threads.forEach((t) -> {
+            try {
+                t.join();
+            } catch (Exception ex) {
+                throw new RuntimeException(ex);
+            }
+        });
 
         blackhole.consume(remaining);
     }

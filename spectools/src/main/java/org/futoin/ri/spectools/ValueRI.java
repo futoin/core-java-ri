@@ -331,8 +331,7 @@ final class ValueRI {
      * @param rawValue raw values
      * @param lookup valid lookup map or null
      */
-    static final record MapValue(
-            String[] keys, TransitSpec.Value[] rawValue, Map<String, TransitSpec.Value> lookup)
+    static final record MapValue(String[] keys, TransitSpec.Value[] rawValue, Map<String, TransitSpec.Value> lookup)
             implements BaseValue {
         public static int HASH_MAP_THRESHOLD = 16;
 
@@ -342,8 +341,7 @@ final class ValueRI {
          * @param rawValue raw values
          * @return lookup map or null
          */
-        private static Map<String, TransitSpec.Value> makeLookup(
-                String[] keys, TransitSpec.Value[] rawValue) {
+        private static Map<String, TransitSpec.Value> makeLookup(String[] keys, TransitSpec.Value[] rawValue) {
             if (keys.length > HASH_MAP_THRESHOLD) {
                 var map = new HashMap<String, TransitSpec.Value>();
 
@@ -373,17 +371,16 @@ final class ValueRI {
         public MapValue(Map<String, TransitSpec.Value> map) {
             this(new String[map.size()], new TransitSpec.Value[map.size()], map);
 
-            map.forEach(
-                    new java.util.function.BiConsumer<String, TransitSpec.Value>() {
-                        int index = 0;
+            map.forEach(new java.util.function.BiConsumer<String, TransitSpec.Value>() {
+                int index = 0;
 
-                        @Override
-                        public void accept(String k, TransitSpec.Value v) {
-                            keys[index] = k;
-                            rawValue[index] = v;
-                            ++index;
-                        }
-                    });
+                @Override
+                public void accept(String k, TransitSpec.Value v) {
+                    keys[index] = k;
+                    rawValue[index] = v;
+                    ++index;
+                }
+            });
         }
 
         /**

@@ -147,14 +147,12 @@ public final class ThrottleRI extends Throttle {
             // pass
         } else if (stepCount <= maxTotal_) {
             // queue
-            asi.add(
-                    (asi2) -> {
-                        queue_.add(asi2);
-                        asi2.setCancel(
-                                (asi3) -> {
-                                    stepCount_.decrementAndGet();
-                                });
-                    });
+            asi.add((asi2) -> {
+                queue_.add(asi2);
+                asi2.setCancel((asi3) -> {
+                    stepCount_.decrementAndGet();
+                });
+            });
         } else {
             // revert
             stepCount_.decrementAndGet();

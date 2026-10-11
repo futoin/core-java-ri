@@ -52,18 +52,15 @@ class Examples {
     // 100 entries per second. infinite queue
     final Throttle throttle = new ThrottleRI(100);
     // 100 entries per 10 seconds with maximum queue of 300
-    final Throttle throttle2 =
-            new ThrottleRI(AsyncToolRI.shared(), 100, Duration.ofSeconds(10), 300);
+    final Throttle throttle2 = new ThrottleRI(AsyncToolRI.shared(), 100, Duration.ofSeconds(10), 300);
     // 10 concurrent entries with queue of 20 with 100 entries over
     // a period of 10 seconds with burst queue of 200
-    final Limiter limiter =
-            new LimiterRI(
-                    (new Limiter.Options())
-                            .withConcurrent(10)
-                            .withMaxQueue(20)
-                            .withRate(100)
-                            .withPeriod(Duration.ofSeconds(10))
-                            .withBurst(200));
+    final Limiter limiter = new LimiterRI((new Limiter.Options())
+            .withConcurrent(10)
+            .withMaxQueue(20)
+            .withRate(100)
+            .withPeriod(Duration.ofSeconds(10))
+            .withBurst(200));
 
     AsyncSteps.ISync get_some_synchronization_object() {
         return mutex;
@@ -113,10 +110,9 @@ class Examples {
                     // regular step example
                     do_some_non_blocking_stuff();
 
-                    asi2.add(
-                            (asi3) -> {
-                                asi3.error("MyError"); // throw error
-                            });
+                    asi2.add((asi3) -> {
+                        asi3.error("MyError"); // throw error
+                    });
 
                     // NOTE: inner steps are executed AFTER outer step body
                     this_code_IS_executed();
@@ -129,26 +125,23 @@ class Examples {
 
         // ---------------------------------------------------------------------
         // 4. Passing arbitrary parameters
-        asi.add(
-                (AsyncSteps asi2) -> {
-                    asi2.success(123, true, "SomeString", List.of(1, 2, 3));
-                });
-        asi.<Integer, Boolean, String, List<Integer>>add(
-                (asi2, a, b, c, d) -> {
-                    // Generic type inference example.
-                    // NOTE: Maximum of 4 arguments is supported based on best practices.
-                    assert (a == 123);
-                    assert (b);
-                    assert (c.equals("SomeString"));
-                    assert (d.get(0) == 1);
-                    asi2.success(a, b);
-                });
-        asi.add(
-                (AsyncSteps asi2, Integer a, Boolean b) -> {
-                    // Explicit parameter types example.
-                    assert (a == 123);
-                    assert (b);
-                });
+        asi.add((AsyncSteps asi2) -> {
+            asi2.success(123, true, "SomeString", List.of(1, 2, 3));
+        });
+        asi.<Integer, Boolean, String, List<Integer>>add((asi2, a, b, c, d) -> {
+            // Generic type inference example.
+            // NOTE: Maximum of 4 arguments is supported based on best practices.
+            assert (a == 123);
+            assert (b);
+            assert (c.equals("SomeString"));
+            assert (d.get(0) == 1);
+            asi2.success(a, b);
+        });
+        asi.add((AsyncSteps asi2, Integer a, Boolean b) -> {
+            // Explicit parameter types example.
+            assert (a == 123);
+            assert (b);
+        });
 
         // ---------------------------------------------------------------------
         // 5. state() - Thread Local Storage emulation
@@ -171,41 +164,31 @@ class Examples {
             state.set("SomeVector", List.of(1, 2, 3));
         }
 
-        asi.add(
-                (AsyncSteps asi2) -> {
-                    // Get
-                    var v = asi2.state().<List<Integer>>get("SomeVector");
-                    // Get, but a shortcut
-                    var i = asi2.<Integer>state("SomeVar");
+        asi.add((AsyncSteps asi2) -> {
+            // Get
+            var v = asi2.state().<List<Integer>>get("SomeVector");
+            // Get, but a shortcut
+            var i = asi2.<Integer>state("SomeVar");
 
-                    try {
-                        asi2.state().<Integer>get("SomeVector");
-                    } catch (ClassCastException ex) {
-                        // ...
-                    }
-                });
+            try {
+                asi2.state().<Integer>get("SomeVector");
+            } catch (ClassCastException ex) {
+                // ...
+            }
+        });
 
         // ---------------------------------------------------------------------
         // 6. Advanced state handling
         var sample_asi = asi.newInstance();
-        sample_asi
-                .state()
-                .set_catch_trace(
-                        (AsyncSteps asi2, Throwable t) -> {
-                            // Mostly a helper for debugging purposes
-                        });
-        sample_asi
-                .state()
-                .set_unhandled_error(
-                        (AsyncSteps asi2, String err) -> {
-                            // Handle unexpected exception that cancels whole execution
-                        });
-        sample_asi
-                .state()
-                .set_cancel_handler(
-                        (AsyncSteps asi2) -> {
-                            // Handle situations of AsyncSteps execution cancel
-                        });
+        sample_asi.state().set_catch_trace((AsyncSteps asi2, Throwable t) -> {
+            // Mostly a helper for debugging purposes
+        });
+        sample_asi.state().set_unhandled_error((AsyncSteps asi2, String err) -> {
+            // Handle unexpected exception that cancels whole execution
+        });
+        sample_asi.state().set_cancel_handler((AsyncSteps asi2) -> {
+            // Handle situations of AsyncSteps execution cancel
+        });
 
         asi.add(
                 (asi2) -> {
@@ -217,9 +200,7 @@ class Examples {
                     // ErrorCode is wrapper around const char*
                     assert (error_code.equals("MyError"));
                     // Error info is stored in state
-                    assert (asi2.state()
-                            .error_info()
-                            .equals("Some arbitrary description of the error"));
+                    assert (asi2.state().error_info().equals("Some arbitrary description of the error"));
                     // Last exception thrown is also available in state
                     Throwable e = asi2.state().last_exception();
 
@@ -251,30 +232,23 @@ class Examples {
 
         // ---------------------------------------------------------------------
         // 8. Loops
-        asi.loop(
-                (asi2) -> {
-                    // infinite loop
-                    if (WITH_EXCEPTIONS) {
-                        asi2.breakLoop();
-                    } else {
-                        asi2.breakLoopNoThrow();
-                    }
-                });
-        asi.repeat(
-                10,
-                (asi2, i) -> {
-                    // range loop from i=0 till i=9 (inclusive)
-                });
-        asi.forEach(
-                List.of(1, 2, 3),
-                (asi2, index, value) -> {
-                    // Iteration of arrays and sequences
-                });
-        asi.forEach(
-                new HashMap<String, String>(),
-                (asi2, key, value) -> {
-                    // Iteration of map-like objects
-                });
+        asi.loop((asi2) -> {
+            // infinite loop
+            if (WITH_EXCEPTIONS) {
+                asi2.breakLoop();
+            } else {
+                asi2.breakLoopNoThrow();
+            }
+        });
+        asi.repeat(10, (asi2, i) -> {
+            // range loop from i=0 till i=9 (inclusive)
+        });
+        asi.forEach(List.of(1, 2, 3), (asi2, index, value) -> {
+            // Iteration of arrays and sequences
+        });
+        asi.forEach(new HashMap<String, String>(), (asi2, key, value) -> {
+            // Iteration of map-like objects
+        });
 
         // ---------------------------------------------------------------------
         // 9. Timeout support
@@ -283,11 +257,10 @@ class Examples {
                     // Raises Timeout error after specified period
                     asi2.setTimeout(Duration.ofMillis(10));
 
-                    asi2.loop(
-                            (asi3) -> {
-                                // infinite loop
-                                asi3.relinquish();
-                            });
+                    asi2.loop((asi3) -> {
+                        // infinite loop
+                        asi3.relinquish();
+                    });
                 },
                 (asi2, error_code) -> {
                     if (error_code.equals(Error.Timeout)) {
@@ -297,66 +270,57 @@ class Examples {
 
         // ---------------------------------------------------------------------
         // 10. External event integration
-        asi.add(
-                (asi2) -> {
-                    var handle =
-                            schedule_external_callback(
-                                    (isError) -> {
-                                        if (isError) {
-                                            asi2.errorNoThrow("ExternalError");
-                                        } else {
-                                            asi2.success();
-                                        }
-                                    });
+        asi.add((asi2) -> {
+            var handle = schedule_external_callback((isError) -> {
+                if (isError) {
+                    asi2.errorNoThrow("ExternalError");
+                } else {
+                    asi2.success();
+                }
+            });
 
-                    // Handle an edge case when callbacks fires immediately
-                    // and invalidates the current step.
-                    if (asi2.state() != null) {
-                        asi2.setCancel((asi3) -> external_cancel(handle));
-                    }
-                });
-        asi.add(
-                (asi2) -> {
-                    var handle =
-                            schedule_external_callback(
-                                    (isError) -> {
-                                        if (asi2.state() == null) {
-                                            // AsyncSteps object is invalidated
-                                            // due to external cancel.
-                                        } else if (isError) {
-                                            asi2.errorNoThrow("ExternalError");
-                                        } else {
-                                            asi2.success();
-                                        }
-                                    });
+            // Handle an edge case when callbacks fires immediately
+            // and invalidates the current step.
+            if (asi2.state() != null) {
+                asi2.setCancel((asi3) -> external_cancel(handle));
+            }
+        });
+        asi.add((asi2) -> {
+            var handle = schedule_external_callback((isError) -> {
+                if (asi2.state() == null) {
+                    // AsyncSteps object is invalidated
+                    // due to external cancel.
+                } else if (isError) {
+                    asi2.errorNoThrow("ExternalError");
+                } else {
+                    asi2.success();
+                }
+            });
 
-                    // Handle an edge case when callbacks fires immediately
-                    // and invalidates the current step.
-                    if (asi2.state() != null) {
-                        // alias for setCancel() with noop handler
-                        asi2.waitExternal();
-                    }
-                });
+            // Handle an edge case when callbacks fires immediately
+            // and invalidates the current step.
+            if (asi2.state() != null) {
+                // alias for setCancel() with noop handler
+                asi2.waitExternal();
+            }
+        });
 
         // ---------------------------------------------------------------------
         // 11. Standard Promise/Await integration
-        asi.add(
-                (asi2) -> {
-                    // The proper way to create new AsyncSteps instances
-                    // without hard dependency on implementation.
-                    var new_steps = asi2.newInstance();
-                    new_steps.add(
-                            (new_asi) -> {
-                                new_asi.success(123);
-                            });
+        asi.add((asi2) -> {
+            // The proper way to create new AsyncSteps instances
+            // without hard dependency on implementation.
+            var new_steps = asi2.newInstance();
+            new_steps.add((new_asi) -> {
+                new_asi.success(123);
+            });
 
-                    // Proper way to wait for standard java.util.concurrent.Future
-                    asi2.await(new_steps.<Integer>promise());
-                    asi2.<Integer>add(
-                            (asi3, i) -> {
-                                assert (i == 123);
-                            });
-                });
+            // Proper way to wait for standard java.util.concurrent.Future
+            asi2.await(new_steps.<Integer>promise());
+            asi2.<Integer>add((asi3, i) -> {
+                assert (i == 123);
+            });
+        });
 
         // ---------------------------------------------------------------------
         // 12. Parallel execution
@@ -368,50 +332,41 @@ class Examples {
         // parallel steps.
         asi.state().set("order", new ArrayList<Integer>());
 
-        var p =
-                asi.parallel(
-                        (asi2, error_code) -> {
-                            // Overall error handler
-                            asi2.success();
-                        });
-        p.add(
-                (asi2) -> {
-                    // regular flow
-                    asi2.state().<ArrayList<Integer>>get("order").add(1);
+        var p = asi.parallel((asi2, error_code) -> {
+            // Overall error handler
+            asi2.success();
+        });
+        p.add((asi2) -> {
+            // regular flow
+            asi2.state().<ArrayList<Integer>>get("order").add(1);
 
-                    // Break execution burst - a CPU cache optimization, for demo
-                    asi2.relinquish();
-                    asi2.add(
-                            (asi3) -> {
-                                asi3.state().<ArrayList<Integer>>get("order").add(4);
-                            });
-                });
-        p.add(
-                (asi2) -> {
-                    asi2.state().<ArrayList<Integer>>get("order").add(2);
+            // Break execution burst - a CPU cache optimization, for demo
+            asi2.relinquish();
+            asi2.add((asi3) -> {
+                asi3.state().<ArrayList<Integer>>get("order").add(4);
+            });
+        });
+        p.add((asi2) -> {
+            asi2.state().<ArrayList<Integer>>get("order").add(2);
 
-                    asi2.relinquish(); // Break execution burst
-                    asi2.add(
-                            (asi3) -> {
-                                asi3.state().<ArrayList<Integer>>get("order").add(5);
-                                asi3.error("SomeError");
-                            });
-                });
-        p.add(
-                (asi2) -> {
-                    asi2.state().<ArrayList<Integer>>get("order").add(3);
+            asi2.relinquish(); // Break execution burst
+            asi2.add((asi3) -> {
+                asi3.state().<ArrayList<Integer>>get("order").add(5);
+                asi3.error("SomeError");
+            });
+        });
+        p.add((asi2) -> {
+            asi2.state().<ArrayList<Integer>>get("order").add(3);
 
-                    asi2.relinquish(); // Break execution burst
-                    asi2.add(
-                            (asi3) -> {
-                                asi3.state().<ArrayList<Integer>>get("order").add(6);
-                            });
-                });
+            asi2.relinquish(); // Break execution burst
+            asi2.add((asi3) -> {
+                asi3.state().<ArrayList<Integer>>get("order").add(6);
+            });
+        });
 
-        asi.add(
-                (asi2) -> {
-                    asi2.state().<ArrayList<Integer>>get("order"); // 1, 2, 3, 4, 5
-                });
+        asi.add((asi2) -> {
+            asi2.state().<ArrayList<Integer>>get("order"); // 1, 2, 3, 4, 5
+        });
 
         // ---------------------------------------------------------------------
         // 13. Control of AsyncSteps flow
@@ -446,10 +401,9 @@ class Examples {
         // Use the default AsyncToolRI.shared() singleton
         {
             var $as = new AsyncStepsRI();
-            $as.add(
-                    (asi) -> {
-                        /* ... */
-                    });
+            $as.add((asi) -> {
+                /* ... */
+            });
             $as.execute();
         }
 
@@ -467,23 +421,18 @@ class Examples {
     void example_AsyncToolRI() throws Throwable {
         // Create underlying event loop with own thread
         try (var async_tool_own_loop = new AsyncToolRI()) {
-            async_tool_own_loop.immediate(
-                    () -> {
-                        // Executes first
-                        async_tool_own_loop.immediate(
-                                () -> {
-                                    // Likes executes second due to the race below.
-                                });
-                    });
-            async_tool_own_loop.immediate(
-                    () -> {
-                        // Likely executes third due to external scheduling race.
-                    });
-            async_tool_own_loop.deferred(
-                    Duration.ofMillis(100),
-                    () -> {
-                        // Executes not earlier than the time delay
-                    });
+            async_tool_own_loop.immediate(() -> {
+                // Executes first
+                async_tool_own_loop.immediate(() -> {
+                    // Likes executes second due to the race below.
+                });
+            });
+            async_tool_own_loop.immediate(() -> {
+                // Likely executes third due to external scheduling race.
+            });
+            async_tool_own_loop.deferred(Duration.ofMillis(100), () -> {
+                // Executes not earlier than the time delay
+            });
 
             (new AsyncStepsRI(async_tool_own_loop)).execute();
 
@@ -491,30 +440,24 @@ class Examples {
         }
 
         // Create underlying event loop for integration into foreign event loop
-        try (var async_tool_foreign_loop =
-                new AsyncToolRI(
-                        () -> {
-                            // A callback to wake up foreign event loop to indicate new work
-                            // available due to out-of-band API usage.
-                        })) {
-            async_tool_foreign_loop.immediate(
-                    () -> {
-                        // Executes first
-                        async_tool_foreign_loop.immediate(
-                                () -> {
-                                    // Executes third
-                                });
-                    });
-            async_tool_foreign_loop.immediate(
-                    () -> {
-                        // Executes second
-                    });
+        try (var async_tool_foreign_loop = new AsyncToolRI(() -> {
+            // A callback to wake up foreign event loop to indicate new work
+            // available due to out-of-band API usage.
+        })) {
+            async_tool_foreign_loop.immediate(() -> {
+                // Executes first
+                async_tool_foreign_loop.immediate(() -> {
+                    // Executes third
+                });
+            });
+            async_tool_foreign_loop.immediate(() -> {
+                // Executes second
+            });
 
             (new AsyncStepsRI(async_tool_foreign_loop))
-                    .add(
-                            (asi) -> {
-                                // Executes fourth
-                            })
+                    .add((asi) -> {
+                        // Executes fourth
+                    })
                     .execute();
 
             // Idiomatic foreing event loop logic
