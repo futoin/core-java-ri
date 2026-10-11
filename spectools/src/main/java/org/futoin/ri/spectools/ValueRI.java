@@ -181,6 +181,13 @@ final class ValueRI {
         public int asInt() {
             return rawValue;
         }
+
+        /**
+         * {@inheritDoc}
+         */
+        public long asLong() {
+            return rawValue;
+        }
     }
 
     /**
@@ -219,6 +226,13 @@ final class ValueRI {
          * {@inheritDoc}
          */
         public float asFloat() {
+            return rawValue;
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        public double asDouble() {
             return rawValue;
         }
     }

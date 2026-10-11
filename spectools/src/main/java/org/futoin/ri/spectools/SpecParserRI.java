@@ -20,6 +20,7 @@ package org.futoin.ri.spectools;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -27,6 +28,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.function.Consumer;
 import org.futoin.api.spec.IfaceSpec;
 import org.futoin.api.spec.SpecParser;
 import org.futoin.api.spec.TransitSpec;
@@ -132,7 +134,7 @@ public final class SpecParserRI implements SpecParser {
                         version = parseVersion(section);
                         break;
                     case "ftn3rev":
-                        version = parseVersion(section);
+                        ftn3rev = parseVersion(section);
                         break;
                     case "types":
                         if (checkToken(JsonToken.START_OBJECT, "''{0}'' is not object", section)) {
@@ -200,7 +202,7 @@ public final class SpecParserRI implements SpecParser {
                                 var requiresStr = parseStringItem(section);
 
                                 if (requiresStr != null && !requires.add(requiresStr)) {
-                                    addError("duplicate 'requires' item: ''{0}''", requiresStr);
+                                    addError("duplicate ''requires'' item: ''{0}''", requiresStr);
                                 }
                             }
 
@@ -259,7 +261,7 @@ public final class SpecParserRI implements SpecParser {
                 return new IfaceSpecRI.Version(
                         ver, Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)));
             } else {
-                addError("invalid iface {0}: ''{1}''", section, ver);
+                addError("invalid iface ''{0}'': ''{1}''", section, ver);
             }
         }
 
@@ -335,7 +337,7 @@ public final class SpecParserRI implements SpecParser {
      * @return true or null
      */
     private boolean parseTrue(String prop) {
-        if (checkToken(JsonToken.VALUE_TRUE, "prop ''{0}'' can be set only to 'true'", prop)) {
+        if (checkToken(JsonToken.VALUE_TRUE, "prop ''{0}'' can be set only to ''true''", prop)) {
             return true;
         } else {
             parser.skipChildren();
@@ -408,7 +410,7 @@ public final class SpecParserRI implements SpecParser {
             case VALUE_TRUE:
                 return new ValueRI.BoolValue(true);
             case VALUE_STRING:
-                return new ValueRI.NullValue();
+                return new ValueRI.StringValue(parser.getString());
             case VALUE_NUMBER_FLOAT:
             case VALUE_NUMBER_INT:
                 switch (parser.getNumberType()) {
@@ -655,7 +657,7 @@ public final class SpecParserRI implements SpecParser {
                 }
 
                 if (type == null) {
-                    addError("'type' attribute is required");
+                    addError("''type'' attribute is required");
                 }
             } else {
                 type = parseTypeVariation("type alias");
@@ -692,7 +694,7 @@ public final class SpecParserRI implements SpecParser {
         }
 
         if (types.isEmpty()) {
-            addError("'types' is empty");
+            addError("''types'' is empty");
             return null;
         }
 
@@ -877,7 +879,7 @@ public final class SpecParserRI implements SpecParser {
                             var throwsStr = parseStringItem(funcProp);
 
                             if (throwsStr != null && !throwsList.add(throwsStr)) {
-                                addError("duplicate 'throws' item: ''{0}''", throwsStr);
+                                addError("duplicate ''throws'' item: ''{0}''", throwsStr);
                             }
                         }
 
@@ -900,7 +902,7 @@ public final class SpecParserRI implements SpecParser {
                         maxreqsize = parseSize(funcProp);
                         break;
                     case "maxrspsize":
-                        maxreqsize = parseSize(funcProp);
+                        maxrspsize = parseSize(funcProp);
                         break;
 
                     case "seclvl":
@@ -937,7 +939,7 @@ public final class SpecParserRI implements SpecParser {
         }
 
         if (funcs.isEmpty()) {
-            addError("'funcs' is empty");
+            addError("''funcs'' is empty");
             return null;
         }
 
@@ -1287,8 +1289,327 @@ public final class SpecParserRI implements SpecParser {
      * {@inheritDoc}
      */
     public boolean validate(IfaceSpec spec, List<ValidationError> outErrors) {
-        // TODO:
-        return true;
+        pushContext("spec");
+        var ftn3rev = spec.ftn3rev().orElse(new IfaceSpecRI.Version("1.0", 1, 0));
+        final int ftn3major = ftn3rev.major();
+        final int ftn3minor = ftn3rev.minor();
+
+        if (ftn3major != 1 || ftn3minor > 9) {
+            addError("unsupported ftn3rev: ''{0}''", ftn3rev.text());
+            popContext();
+            return false;
+        }
+
+        // ---
+        var type_names = new HashSet<String>();
+        var state =
+                new Object() {
+                    boolean have_maxreqrspsize = false;
+                    boolean have_result_type = false;
+                    boolean have_type_variations = false;
+                    boolean have_string_minmaxlen = false;
+                    boolean have_map_elemtype = false;
+                    boolean have_seclvl = false;
+                    boolean have_heavy = false;
+                };
+        Consumer<String> inspect_type_name = (typeName) -> {
+            type_names.add(typeName);
+
+            switch (typeName) {
+                case IfaceSpec.TYPE_data:
+                case IfaceSpec.TYPE_set:
+                case IfaceSpec.TYPE_enum:
+                case IfaceSpec.TYPE_map:
+                    addError("''{0}'' type can be used only in custom type details", typeName);
+                    break;
+                default:
+            }
+        };
+        Consumer<IfaceSpec.Type> inspect_type = (t) -> {
+            var typeName = t.itemName();
+            if (typeName != null) {
+                inspect_type_name.accept(typeName);
+            }
+            t.variation().ifPresent(v -> {
+                state.have_type_variations = true;
+                v.forEach(vt -> inspect_type_name.accept(vt.itemName()));
+            });
+        };
+        spec.inherit()
+                .ifPresent(
+                        inh -> {
+                            inh.ftn3rev()
+                                    .ifPresent(
+                                            rev -> {
+                                                if (ftn3major != rev.major()
+                                                        || ftn3minor < rev.minor()) {
+                                                    addError(
+                                                            "cannot inherit spec of incompatible ftn3rev: ''{0}''",
+                                                            inh.ifacever());
+                                                }
+                                            });
+
+                            // Assume all dependencies are pre-validated
+                            // validate(inh, outErrors);
+                        });
+        spec.imports()
+                .ifPresent(
+                        imports -> {
+                            imports.forEach(
+                                    imp -> {
+                                        imp.ftn3rev()
+                                                .ifPresent(
+                                                        rev -> {
+                                                            if (ftn3major != rev.major()
+                                                                    || ftn3minor < rev.minor()) {
+                                                                addError(
+                                                                        "cannot import spec of incompatible ftn3rev: ''{0}''",
+                                                                        imp.ifacever());
+                                                            }
+                                                        });
+
+                                        // Assume all dependencies are pre-validated
+                                        // validate(imp, outErrors);
+                                    });
+                        });
+        spec.types().ifPresent(types -> {
+            types.forEach((typeName, typeDef) -> {
+                pushContext(MessageFormat.format("types[{0}]", typeName));
+                typeDef.type().ifPresent(bt -> {
+                    type_names.add(bt.itemName());
+                });
+                typeDef.variation().ifPresent(v -> {
+                    state.have_type_variations = true;
+                    v.forEach(bt -> {
+                        inspect_type_name.accept(bt.itemName());
+                    });
+                });
+                typeDef.fields().ifPresent( fields -> {
+                    fields.forEach((m, f) -> {
+                        inspect_type.accept(f.type());
+                    });
+                });
+                typeDef.elemtype().ifPresent( elemtype -> {
+                    inspect_type.accept(elemtype);
+                });
+
+                String base_type = null;
+                for (var t = typeDef.type(); t.isPresent(); t = t.get().type()) {
+                    // Variation is not supported for type inheritance
+                    base_type = t.get().itemName();
+                }
+                if (base_type == null) {
+                    base_type = new String();
+                }
+
+                if (typeDef.min().isPresent() || typeDef.max().isPresent()) {
+                    switch (base_type) {
+                    case IfaceSpec.TYPE_integer:
+                    case IfaceSpec.TYPE_number:
+                        break;
+                    default:
+                        addError("''min''/''max'' is supported only for ''number'' and ''integer''");
+                    }
+                }
+
+                if (typeDef.minlen().isPresent() || typeDef.maxlen().isPresent()) {
+                    switch (base_type) {
+                    case IfaceSpec.TYPE_array:
+                    case IfaceSpec.TYPE_data:
+                        break;
+                    case IfaceSpec.TYPE_string:
+                        state.have_string_minmaxlen = true;
+                        break;
+                    default:
+                        addError("''minlen''/''maxlen'' is supported only for ''string'', ''array'' and ''data''");
+                    }
+                }
+
+                if (typeDef.regex().isPresent() && !IfaceSpec.TYPE_string.equals(base_type)) {
+                    addError("''regex'' is supported only for ''string''");
+                }
+
+                if (typeDef.fields().isPresent() && !IfaceSpec.TYPE_map.equals(base_type)) {
+                    addError("''fields'' is supported only for ''map''");
+                }
+
+                if (typeDef.elemtype().isPresent()) {
+                    switch (base_type) {
+                    case IfaceSpec.TYPE_map:
+                        state.have_map_elemtype = true;
+                        break;
+                    case IfaceSpec.TYPE_array:
+                        break;
+                    default:
+                        addError("''elemtype'' is supported only for ''map'' and ''array''");
+                    }
+                }
+
+                if (typeDef.items().isPresent()) {
+                    switch (base_type) {
+                    case IfaceSpec.TYPE_enum:
+                    case IfaceSpec.TYPE_set:
+                        break;
+                    default:
+                        addError("''items'' is supported only for ''enum'' and ''set''");
+                    }
+                }
+
+                switch (base_type) {
+                    case IfaceSpec.TYPE_enum:
+                    case IfaceSpec.TYPE_set:
+                        if (!typeDef.items().isPresent()) {
+                            addError("''enum'' and ''set'' require ''items''");
+                        }
+                        break;
+                    case IfaceSpec.TYPE_map:
+                        if (!typeDef.fields().isPresent() && !typeDef.elemtype().isPresent()) {
+                            addError("''map'' requires ''fields'' or ''elemtype''");
+                        }
+                        break;
+                    default:
+                }
+
+                popContext();
+            });
+        });
+        spec.funcs()
+                .ifPresent(
+                        funcs -> {
+                            funcs.forEach(
+                                    (funcName, funcDef) -> {
+                                        if (funcDef.maxreqsize().isPresent()
+                                                || funcDef.maxrspsize().isPresent()) {
+                                            state.have_maxreqrspsize = true;
+                                        }
+                                        funcDef.params()
+                                                .ifPresent(
+                                                        params -> {
+                                                            params.forEach(
+                                                                    (paramName, paramDef) -> {
+                                                                        inspect_type.accept(paramDef.type());
+                                                                    });
+                                                        });
+                                        funcDef.results()
+                                                .ifPresent(
+                                                        results -> {
+                                                            results.forEach(
+                                                                    (resName, resDef) -> {
+                                                                        inspect_type.accept(resDef.type());
+                                                                    });
+                                                        });
+                                        funcDef.result()
+                                                .ifPresent(
+                                                        r -> {
+                                                            state.have_result_type = true;
+
+                                                            inspect_type.accept(r.type());
+                                                        });
+                                        if (funcDef.seclvl().isPresent()) {
+                                            state.have_seclvl = true;
+                                        }
+                                        if (funcDef.heavy()) {
+                                            state.have_heavy = true;
+                                        }
+                                    });
+                        });
+
+        // ---
+        if (type_names.contains(IfaceSpec.TYPE_data)
+            && (!spec.requires().isPresent() || !spec.requires().get().contains(IfaceSpec.REQUIRE_BinaryData))) {
+            addError("''data'' binary type requires ''BinaryData'' constraint");
+        }
+
+        // ---
+        if (ftn3minor < 10) {
+            // type variations support in detailed "fields", "elemtype", "params", and "results"
+            // definitions.
+            // NOTE: skip validation, it is not reflected in object tree properly
+        }
+
+        if (ftn3minor < 9) {
+            if (type_names.contains(IfaceSpec.TYPE_data)) {
+                addError("''data'' type requires FTN3 rev 1.9 or above");
+            }
+            spec.requires().ifPresent((r) -> {
+                if (r.contains(IfaceSpec.REQUIRE_BinaryData)) {
+                    addError("''BinaryData'' constraint requires FTN3 rev 1.9 or above");
+                }
+            });
+        }
+
+        if (ftn3minor < 8) {
+            if (state.have_maxreqrspsize) {
+                addError("''maxreqsize''/''maxrspsize'' requires FTN3 rev 1.8 or above");
+            }
+        }
+
+        if (ftn3minor < 7) {
+            if (state.have_result_type) {
+                addError("result type instead of result variables requires FTN3 rev 1.7 or above");
+            }
+        }
+
+        if (ftn3minor < 6) {
+            if (state.have_type_variations) {
+                addError("type variation requires FTN3 rev 1.6 or above");
+            }
+            if (state.have_map_elemtype) {
+                addError("''elemtype'' in ''map'' requires FTN3 rev 1.6 or above");
+            }
+            if (type_names.contains(IfaceSpec.TYPE_enum)) {
+                addError("''enum'' type requires FTN3 rev 1.6 or above");
+            }
+            if (type_names.contains(IfaceSpec.TYPE_set)) {
+                addError("''set'' type requires FTN3 rev 1.6 or above");
+            }
+        }
+
+        if (ftn3minor < 5) {
+            if (state.have_string_minmaxlen) {
+                addError("''minlen''/''maxlen'' for string type requires FTN3 rev 1.5 or above");
+            }
+        }
+
+        if (ftn3minor < 3) {
+            if (state.have_seclvl) {
+                addError("''seclvl'' requires FTN3 rev 1.3 or above");
+            }
+        }
+
+        if (ftn3minor < 2) {
+            spec.requires().ifPresent((r) -> {
+                if (r.contains(IfaceSpec.REQUIRE_MessageSignature)) {
+                    addError("''MessageSignature'' constraint requires FTN3 rev 1.2 or above");
+                }
+            });
+        }
+
+        if (ftn3minor < 1) {
+            if (spec.ftn3rev().isPresent()) {
+                addError("''ftn3rev'' requires FTN3 rev 1.1 or above");
+            }
+            if (spec.types().isPresent()) {
+                addError("''types'' requires FTN3 rev 1.1 or above");
+            }
+            if (spec.imports().isPresent()) {
+                addError("''imports'' requires FTN3 rev 1.1 or above");
+            }
+            if (type_names.contains(IfaceSpec.TYPE_any)) {
+                addError("''any'' type requires FTN3 rev 1.1 or above");
+            }
+            spec.requires().ifPresent((r) -> {
+                if (r.contains(IfaceSpec.REQUIRE_BiDirectChannel)) {
+                    addError("''BiDirectChannel'' constraint requires FTN3 rev 1.1 or above");
+                }
+            });
+            if (state.have_heavy) {
+                addError("''heavy'' requires FTN3 rev 1.1 or above");
+            }
+        }
+
+        popContext();
+        return outErrors.isEmpty();
     }
 
     /**
