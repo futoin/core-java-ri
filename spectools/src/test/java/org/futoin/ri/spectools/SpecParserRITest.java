@@ -47,6 +47,7 @@ class SpecParserRITest {
         var major = Integer.parseInt(verParts[0]);
         var minor = Integer.parseInt(verParts[1]);
         return new IfaceSpecRI(
+                ifacever,
                 iface,
                 new IfaceSpecRI.Version(version, major, minor),
                 Optional.empty(),
@@ -241,6 +242,83 @@ class SpecParserRITest {
         assertThat(ifaceSpec.requires())
                 .hasValueSatisfying(
                         map -> assertThat(map).hasSize(2).contains("SecureChannel", "BinaryData"));
+
+        // Test frozen
+        // ---
+        assertThrows(
+                UnsupportedOperationException.class,
+                () -> {
+                    ifaceSpec.types().get().put("fail", null);
+                });
+        assertThrows(
+                UnsupportedOperationException.class,
+                () -> {
+                    ifaceSpec.funcs().get().put("fail", null);
+                });
+        assertThrows(
+                UnsupportedOperationException.class,
+                () -> {
+                    ifaceSpec.imports().get().add(ifaceSpec);
+                });
+        assertThrows(
+                UnsupportedOperationException.class,
+                () -> {
+                    ifaceSpec.requires().get().add("fail");
+                });
+        assertThrows(
+                UnsupportedOperationException.class,
+                () -> {
+                    var type = ifaceSpec.types().get().get("CustomVariant");
+                    type.variation().get().add(type);
+                });
+        assertThrows(
+                UnsupportedOperationException.class,
+                () -> {
+                    var type = ifaceSpec.types().get().get("CustomerMapElements");
+                    type.elemtype().get().variation().get().add(type);
+                });
+        assertThrows(
+                UnsupportedOperationException.class,
+                () -> {
+                    var type = ifaceSpec.types().get().get("CustomerMapFields");
+                    type.fields().get().get("variant_field").type().variation().get().add(type);
+                });
+        assertThrows(
+                UnsupportedOperationException.class,
+                () -> {
+                    var type = ifaceSpec.types().get().get("CustomerEnum");
+                    type.items().get().add(new ValueRI.IntValue(123));
+                });
+        assertThrows(
+                UnsupportedOperationException.class,
+                () -> {
+                    ifaceSpec.funcs().get().get("customFunc").params().get().put("fail", null);
+                });
+        assertThrows(
+                UnsupportedOperationException.class,
+                () -> {
+                    ifaceSpec.funcs().get().get("customFunc").results().get().put("fail", null);
+                });
+        assertThrows(
+                UnsupportedOperationException.class,
+                () -> {
+                    ifaceSpec
+                            .funcs()
+                            .get()
+                            .get("customFunc")
+                            .results()
+                            .get()
+                            .get("res_variant")
+                            .type()
+                            .variation()
+                            .get()
+                            .add(null);
+                });
+        assertThrows(
+                UnsupportedOperationException.class,
+                () -> {
+                    ifaceSpec.funcs().get().get("customFunc").throwsList().get().add("fail");
+                });
     }
 
     @Test
@@ -805,5 +883,37 @@ class SpecParserRITest {
                             "spec:spec:spec:funcs[f1]: prop 'params' is not object",
                             "spec:spec:spec:spec:funcs[f1]: prop 'throws' is not array"
                         });
+    }
+
+    @Test
+    void typesHydration() {
+        var outErrors = new ArrayList<ValidationError>();
+        var ifaceSpec =
+                parser.parse(
+                        """
+        {
+            "iface": "com.example.test",
+            "version": "1.23",
+            "types": {
+                "T1": "T2",
+                "T2": "integer",
+                "T3": "unknown",
+                "T4": "T5",
+                "T5": "T4"
+            }
+        }
+        """,
+                        outErrors);
+
+        assertFalse(outErrors.isEmpty());
+        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray())
+                .isEqualTo(
+                        new String[] {
+                            "types[T1]: custom type 'T2' must be defined before its reference",
+                            "types[T3]: unknown type 'unknown'",
+                            "types[T4]: custom type 'T5' must be defined before its reference"
+                        });
+
+        assertNull(ifaceSpec);
     }
 }

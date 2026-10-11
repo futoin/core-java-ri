@@ -18,7 +18,6 @@
 package org.futoin.ri.spectools;
 
 import java.net.URI;
-import java.text.MessageFormat;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
@@ -57,8 +56,7 @@ public final class SpecToolRI implements SpecTool {
          * {@inheritDoc}
          */
         public void store(IfaceSpec ifaceSpec) {
-            var ifacever = MessageFormat.format("{0}:{1}", ifaceSpec.iface(), ifaceSpec.version());
-            map_.putIfAbsent(ifacever, ifaceSpec);
+            map_.putIfAbsent(ifaceSpec.ifacever(), ifaceSpec);
         }
     }
 

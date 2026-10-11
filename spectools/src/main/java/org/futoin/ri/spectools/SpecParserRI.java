@@ -19,6 +19,7 @@ package org.futoin.ri.spectools;
 
 import java.text.MessageFormat;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -226,8 +227,10 @@ public final class SpecParserRI implements SpecParser {
             return null;
         }
 
+        var ifacever = MessageFormat.format("{0}:{1}", iface, version);
         var spec =
                 new IfaceSpecRI(
+                        ifacever,
                         iface,
                         version,
                         Optional.ofNullable(ftn3rev),
@@ -656,6 +659,15 @@ public final class SpecParserRI implements SpecParser {
                 }
             } else {
                 type = parseTypeVariation("type alias");
+
+                if (type != null) {
+                    var variationOpt = type.variation();
+
+                    if (variationOpt.isPresent()) {
+                        variation = variationOpt.get();
+                        type = null;
+                    }
+                }
             }
 
             popContext();
@@ -1000,6 +1012,227 @@ public final class SpecParserRI implements SpecParser {
     }
 
     /**
+     * Hydrate type with proper references
+     * @param spec parsed spec
+     * @param name parse-time type name
+     * @return linked type
+     */
+    private IfaceSpec.Type lookupType(IfaceSpec spec, String name) {
+        var type = spec.lookupType(name);
+
+        if (!type.isPresent()) {
+            addError("unknown type ''{0}''", name);
+            return null;
+        }
+
+        if (type.get().ifacever() == null) {
+            addError("custom type ''{0}'' must be defined before its reference", name);
+        }
+
+        return type.get();
+    }
+
+    /**
+     * In-place hydration of type variation
+     * @param spec parsed spec
+     * @param variation parse-time type variation
+     * @return frozen variation
+     */
+    private List<IfaceSpec.Type> hydrateVariation(IfaceSpec spec, List<IfaceSpec.Type> variation) {
+        for (var iter = variation.listIterator(); iter.hasNext(); ) {
+            var type = iter.next();
+            iter.set(lookupType(spec, type.itemName()));
+        }
+
+        return Collections.unmodifiableList(variation);
+    }
+
+    /**
+     * Hydration of parse-time type reference
+     * @param spec parsed spec
+     * @param typeRef parse-time type reference
+     * @return linked type
+     */
+    private IfaceSpec.Type hydrateTypeRef(IfaceSpec spec, IfaceSpec.Type typeRef) {
+        var name = typeRef.itemName();
+
+        if (name != null) {
+            return lookupType(spec, name);
+        }
+
+        var variationOpt = typeRef.variation();
+
+        if (variationOpt.isPresent()) {
+            var variation = variationOpt.get();
+            variation = hydrateVariation(spec, variation);
+            return new IfaceSpecRI.Type(variation);
+        }
+
+        // Unreachable code
+        throw new IllegalStateException("Unreachable in type reference");
+    }
+
+    /**
+     * Hydration and freezing of parse-time types
+     * @param spec parsed spec
+     * @param types parse-time types structure
+     */
+    private void hydrateTypes(IfaceSpec spec, Map<String, IfaceSpec.Type> types) {
+        types.forEach(
+                (typeName, typeDef) -> {
+                    pushContext(MessageFormat.format("types[{0}]", typeName));
+
+                    // Base type + variation freezing
+                    // ---
+                    var baseType = typeDef.type();
+                    var variation = typeDef.variation();
+
+                    if (baseType.isPresent()) {
+                        baseType = Optional.ofNullable(lookupType(spec, baseType.get().itemName()));
+                    } else if (variation.isPresent()) {
+                        variation = Optional.of(hydrateVariation(spec, variation.get()));
+                    }
+
+                    // Element type
+                    // ---
+                    var elemtype = typeDef.elemtype();
+
+                    if (elemtype.isPresent()) {
+                        elemtype = Optional.ofNullable(hydrateTypeRef(spec, elemtype.get()));
+                    }
+
+                    // Fields type + freezing
+                    // ---
+                    var fields = typeDef.fields();
+
+                    if (fields.isPresent()) {
+                        var fieldsMap = fields.get();
+                        fieldsMap.forEach(
+                                (fieldName, fieldDef) -> {
+                                    fieldsMap.put(
+                                            fieldName,
+                                            new IfaceSpecRI.Type.Field(
+                                                    fieldDef.itemOrder(),
+                                                    hydrateTypeRef(spec, fieldDef.type()),
+                                                    fieldDef.optional(),
+                                                    fieldDef.desc()));
+                                });
+                        fields = Optional.of(Collections.unmodifiableMap(fieldsMap));
+                    }
+
+                    // Items freezing
+                    // ---
+                    var items = typeDef.items();
+
+                    if (items.isPresent()) {
+                        items = Optional.of(Collections.unmodifiableList(items.get()));
+                    }
+
+                    popContext();
+
+                    // In-place replacement
+                    types.put(
+                            typeName,
+                            new IfaceSpecRI.Type(
+                                    spec.ifacever(),
+                                    typeName,
+                                    typeDef.itemOrder(),
+                                    baseType,
+                                    typeDef.min(),
+                                    typeDef.max(),
+                                    typeDef.minlen(),
+                                    typeDef.maxlen(),
+                                    typeDef.regex(),
+                                    elemtype,
+                                    fields,
+                                    items,
+                                    typeDef.desc(),
+                                    variation));
+                });
+    }
+
+    /**
+     * Hydration and freezing of parse-time funcs
+     * @param spec parsed spec
+     * @param funcs parse-time funcs structure
+     */
+    private void hydrateFuncs(IfaceSpec spec, Map<String, IfaceSpec.Func> funcs) {
+        funcs.forEach(
+                (funcName, funcDef) -> {
+                    pushContext(MessageFormat.format("funcs[{0}]", funcName));
+
+                    var params = funcDef.params();
+                    var results = funcDef.results();
+                    var result = funcDef.result();
+                    var throwsList = funcDef.throwsList();
+
+                    if (params.isPresent()) {
+                        var paramsMap = params.get();
+                        paramsMap.forEach(
+                                (paramName, paramDef) -> {
+                                    paramsMap.put(
+                                            paramName,
+                                            new IfaceSpecRI.Func.Param(
+                                                    paramDef.itemOrder(),
+                                                    hydrateTypeRef(spec, paramDef.type()),
+                                                    paramDef.defaultValue(),
+                                                    paramDef.desc()));
+                                });
+                        params = Optional.of(Collections.unmodifiableMap(paramsMap));
+                    }
+
+                    if (results.isPresent()) {
+                        var resultsMap = results.get();
+                        resultsMap.forEach(
+                                (resName, resDef) -> {
+                                    resultsMap.put(
+                                            resName,
+                                            new IfaceSpecRI.Func.Result(
+                                                    resDef.itemOrder(),
+                                                    hydrateTypeRef(spec, resDef.type()),
+                                                    resDef.desc()));
+                                });
+                        results = Optional.of(Collections.unmodifiableMap(resultsMap));
+                    }
+
+                    if (result.isPresent()) {
+                        var resDef = result.get();
+                        result =
+                                Optional.of(
+                                        new IfaceSpecRI.Func.Result(
+                                                resDef.itemOrder(),
+                                                hydrateTypeRef(spec, resDef.type()),
+                                                resDef.desc()));
+                    }
+
+                    if (throwsList.isPresent()) {
+                        throwsList = Optional.of(Collections.unmodifiableSet(throwsList.get()));
+                    }
+
+                    popContext();
+
+                    // In-place
+                    funcs.put(
+                            funcName,
+                            new IfaceSpecRI.Func(
+                                    spec.ifacever(),
+                                    funcName,
+                                    funcDef.itemOrder(),
+                                    params,
+                                    results,
+                                    result,
+                                    funcDef.rawupload(),
+                                    funcDef.rawresult(),
+                                    throwsList,
+                                    funcDef.heavy(),
+                                    funcDef.maxreqsize(),
+                                    funcDef.maxrspsize(),
+                                    funcDef.seclvl(),
+                                    funcDef.desc()));
+                });
+    }
+
+    /**
      * Replace temporary type objects with proper references and freeze mutable
      * types.
      *
@@ -1007,18 +1240,47 @@ public final class SpecParserRI implements SpecParser {
      * @param outErrors output errors.
      * @return new frozen spec or null on errors.
      */
-    private IfaceSpec hydrate(IfaceSpec spec, List<ValidationError> outErrors) {
-        // TODO:
+    private IfaceSpec hydrate(final IfaceSpecRI spec, List<ValidationError> outErrors) {
+        spec.types().ifPresent((types) -> hydrateTypes(spec, types));
+        spec.funcs().ifPresent((funcs) -> hydrateFuncs(spec, funcs));
 
+        // ---
         if (!outErrors.isEmpty()) {
             return null;
         }
 
-        if (!validate(spec, outErrors)) {
+        // ---
+        var frozen =
+                new Object() {
+                    Map<String, IfaceSpec.Type> types = null;
+                    Map<String, IfaceSpec.Func> funcs = null;
+                    List<IfaceSpec> imports = null;
+                    Set<String> requires = null;
+                };
+
+        spec.types().ifPresent(v -> frozen.types = Collections.unmodifiableMap(v));
+        spec.funcs().ifPresent(v -> frozen.funcs = Collections.unmodifiableMap(v));
+        spec.imports().ifPresent(v -> frozen.imports = Collections.unmodifiableList(v));
+        spec.requires().ifPresent(v -> frozen.requires = Collections.unmodifiableSet(v));
+
+        var frozenSpec =
+                new IfaceSpecRI(
+                        spec.ifacever(),
+                        spec.iface(),
+                        spec.version(),
+                        spec.ftn3rev(),
+                        Optional.ofNullable(frozen.types),
+                        Optional.ofNullable(frozen.funcs),
+                        spec.desc(),
+                        spec.inherit(),
+                        Optional.ofNullable(frozen.imports),
+                        Optional.ofNullable(frozen.requires));
+
+        if (!validate(frozenSpec, outErrors)) {
             return null;
         }
 
-        return spec;
+        return frozenSpec;
     }
 
     /**

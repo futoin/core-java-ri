@@ -21,12 +21,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.function.Supplier;
 import org.futoin.api.spec.IfaceSpec;
 import org.futoin.api.spec.TransitSpec;
 import org.futoin.api.spec.ValidationError;
 
 /**
  * IfaceSpec Reference Implementation
+ * @param ifacever see IfaceSpec.ifacever()
  * @param iface see IfaceSpec.iface()
  * @param version see IfaceSpec.version()
  * @param ftn3rev see IfaceSpec.ftn3rev()
@@ -38,6 +41,7 @@ import org.futoin.api.spec.ValidationError;
  * @param requires see IfaceSpec.requires()
  */
 public final record IfaceSpecRI(
+        String ifacever,
         String iface,
         IfaceSpec.Version version,
         Optional<IfaceSpec.Version> ftn3rev,
@@ -97,7 +101,7 @@ public final record IfaceSpecRI(
          * @param name Type name
          * @hidden
          */
-        public Type(String name) {
+        Type(String name) {
             this(
                     null,
                     name,
@@ -120,7 +124,7 @@ public final record IfaceSpecRI(
          * @param variation A type variation
          * @hidden
          */
-        public Type(List<IfaceSpec.Type> variation) {
+        Type(List<IfaceSpec.Type> variation) {
             this(
                     null,
                     null,
@@ -139,6 +143,30 @@ public final record IfaceSpecRI(
         }
 
         /**
+         * A helper for builtin types
+         * @param ifacever Builtin iface
+         * @param name Type name
+         * @hidden
+         */
+        Type(String ifacever, String name) {
+            this(
+                    ifacever,
+                    name,
+                    -1,
+                    Optional.empty(),
+                    Optional.empty(),
+                    Optional.empty(),
+                    Optional.empty(),
+                    Optional.empty(),
+                    Optional.empty(),
+                    Optional.empty(),
+                    Optional.empty(),
+                    Optional.empty(),
+                    Optional.empty(),
+                    Optional.empty());
+        }
+
+        /**
          * IfaceSpec.Type.Field Reference Implementation
          * @param itemOrder see IfaceSpec.OrderedItem.itemOrder()
          * @param type see IfaceSpec.Type.Field.type()
@@ -146,7 +174,7 @@ public final record IfaceSpecRI(
          * @param desc see IfaceSpec.Type.Field.desc()
          */
         public static final record Field(
-                int itemOrder, Type type, boolean optional, Optional<String> desc)
+                int itemOrder, IfaceSpec.Type type, boolean optional, Optional<String> desc)
                 implements IfaceSpec.Type.Field {
             public boolean validate(TransitSpec.Value value, List<ValidationError> outErrors) {
                 return false;
@@ -158,6 +186,68 @@ public final record IfaceSpecRI(
          */
         public boolean validate(TransitSpec.Value value, List<ValidationError> outErrors) {
             return false;
+        }
+
+        /** Builtin "any" type instance */
+        public static final Type TypeAny = new Type(BUILTIN_IFACEVER, TYPE_any);
+
+        /** Builtin "boolean" type instance */
+        public static final Type TypeBoolean = new Type(BUILTIN_IFACEVER, TYPE_boolean);
+
+        /** Builtin "integer" type instance */
+        public static final Type TypeInteger = new Type(BUILTIN_IFACEVER, TYPE_integer);
+
+        /** Builtin "number" type instance */
+        public static final Type TypeNumber = new Type(BUILTIN_IFACEVER, TYPE_number);
+
+        /** Builtin "string" type instance */
+        public static final Type TypeString = new Type(BUILTIN_IFACEVER, TYPE_string);
+
+        /** Builtin "map" type instance */
+        public static final Type TypeMap = new Type(BUILTIN_IFACEVER, TYPE_map);
+
+        /** Builtin "array" type instance */
+        public static final Type TypeArray = new Type(BUILTIN_IFACEVER, TYPE_array);
+
+        /** Builtin "enum" type instance */
+        public static final Type TypeEnum = new Type(BUILTIN_IFACEVER, TYPE_enum);
+
+        /** Builtin "set" type instance */
+        public static final Type TypeSet = new Type(BUILTIN_IFACEVER, TYPE_set);
+
+        /** Builtin "data" type instance */
+        public static final Type TypeData = new Type(BUILTIN_IFACEVER, TYPE_data);
+
+        /**
+         * Get Built-in type by name.
+         * @param typeName type name.
+         * @return Global instance or null for custom types.
+         */
+        public static Type mapBuiltinType(String typeName) {
+            switch (typeName) {
+                case TYPE_any:
+                    return TypeAny;
+                case TYPE_boolean:
+                    return TypeBoolean;
+                case TYPE_integer:
+                    return TypeInteger;
+                case TYPE_number:
+                    return TypeNumber;
+                case TYPE_string:
+                    return TypeString;
+                case TYPE_map:
+                    return TypeMap;
+                case TYPE_array:
+                    return TypeArray;
+                case TYPE_enum:
+                    return TypeEnum;
+                case TYPE_set:
+                    return TypeSet;
+                case TYPE_data:
+                    return TypeData;
+                default:
+                    return null;
+            }
         }
     }
 
@@ -203,7 +293,7 @@ public final record IfaceSpecRI(
          */
         public static final record Param(
                 int itemOrder,
-                Type type,
+                IfaceSpec.Type type,
                 Optional<TransitSpec.Value> defaultValue,
                 Optional<String> desc)
                 implements IfaceSpec.Func.Param {
@@ -221,7 +311,7 @@ public final record IfaceSpecRI(
          * @param type see IfaceSpec.Func.Result.type()
          * @param desc see IfaceSpec.Func.Result.desc()
          */
-        public static final record Result(int itemOrder, Type type, Optional<String> desc)
+        public static final record Result(int itemOrder, IfaceSpec.Type type, Optional<String> desc)
                 implements IfaceSpec.Func.Result {
             /**
              * {@inheritDoc}
@@ -244,5 +334,52 @@ public final record IfaceSpecRI(
         public boolean validate(TransitSpec.Response response, List<ValidationError> outErrors) {
             return false;
         }
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public <T> T traverse(Function<IfaceSpec, T> callback) {
+        Supplier<T> importsTraverse =
+                () ->
+                        imports()
+                                .map(
+                                        imps ->
+                                                imps.stream()
+                                                        .map(imp -> imp.traverse(callback))
+                                                        .filter(r -> (r != null))
+                                                        .findFirst()
+                                                        .orElse(null))
+                                .orElse(null);
+        return Optional.ofNullable(callback.apply(this))
+                .orElseGet(
+                        () ->
+                                inherit()
+                                        .map(inh -> inh.traverse(callback))
+                                        .orElseGet(importsTraverse));
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public Optional<IfaceSpec.Type> lookupType(String typeName) {
+        var builtinType = Type.mapBuiltinType(typeName);
+
+        if (builtinType != null) {
+            return Optional.of(builtinType);
+        }
+
+        return Optional.ofNullable(
+                this.<IfaceSpec.Type>traverse(
+                        (spec) -> spec.types().map(types -> types.get(typeName)).orElse(null)));
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public Optional<IfaceSpec.Func> lookupFunc(String funcName) {
+        return Optional.ofNullable(
+                this.<IfaceSpec.Func>traverse(
+                        (spec) -> spec.funcs().map(funcs -> funcs.get(funcName)).orElse(null)));
     }
 }
