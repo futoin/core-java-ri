@@ -13,3 +13,4 @@ if (useFutoinDevAPI.toBoolean()) {
 }
 
 include("asyncsteps")
+include("spectools")
