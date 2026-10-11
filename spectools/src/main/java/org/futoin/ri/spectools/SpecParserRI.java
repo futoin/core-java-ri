@@ -97,7 +97,7 @@ public final class SpecParserRI implements SpecParser {
     /**
      * {@inheritDoc}
      */
-    public IfaceSpec parse(String rawJson, List<ValidationError> outErrors) {
+    public Optional<IfaceSpec> parse(String rawJson, List<ValidationError> outErrors) {
         this.outErrors = outErrors;
 
         // This is intentionally implemented as low level parsing to fine control
@@ -222,7 +222,7 @@ public final class SpecParserRI implements SpecParser {
         }
 
         if (!outErrors.isEmpty()) {
-            return null;
+            return Optional.empty();
         }
 
         var ifacever = MessageFormat.format("{0}:{1}", iface, version);
@@ -920,7 +920,8 @@ public final class SpecParserRI implements SpecParser {
         var outLoaderErrors = new ArrayList<ValidationError>();
         var res = loader.loadIface(ifacever, outLoaderErrors);
         outErrors.addAll(outLoaderErrors);
-        return res;
+
+        return res.orElse(null);
     }
 
     /**
@@ -1195,13 +1196,13 @@ public final class SpecParserRI implements SpecParser {
      * @param outErrors output errors.
      * @return new frozen spec or null on errors.
      */
-    private IfaceSpec hydrate(final IfaceSpecRI spec, List<ValidationError> outErrors) {
+    private Optional<IfaceSpec> hydrate(final IfaceSpecRI spec, List<ValidationError> outErrors) {
         spec.types().ifPresent((types) -> hydrateTypes(spec, types));
         spec.funcs().ifPresent((funcs) -> hydrateFuncs(spec, funcs));
 
         // ---
         if (!outErrors.isEmpty()) {
-            return null;
+            return Optional.empty();
         }
 
         // ---
@@ -1230,10 +1231,10 @@ public final class SpecParserRI implements SpecParser {
                 Optional.ofNullable(frozen.requires));
 
         if (!validate(frozenSpec, outErrors)) {
-            return null;
+            return Optional.empty();
         }
 
-        return frozenSpec;
+        return Optional.of(frozenSpec);
     }
 
     /**

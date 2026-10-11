@@ -18,10 +18,13 @@
 package org.futoin.ri.spectools;
 
 import java.net.URI;
+import java.text.MessageFormat;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.regex.Pattern;
 import org.futoin.api.spec.IfaceSpec;
 import org.futoin.api.spec.SpecTool;
 import org.futoin.api.spec.ValidationError;
@@ -48,8 +51,8 @@ public final class SpecToolRI implements SpecTool {
         /**
          * {@inheritDoc}
          */
-        public IfaceSpec get(String ifaceVer) {
-            return map_.get(ifaceVer);
+        public Optional<IfaceSpec> get(String ifaceVer) {
+            return Optional.ofNullable(map_.get(ifaceVer));
         }
 
         /**
@@ -82,14 +85,9 @@ public final class SpecToolRI implements SpecTool {
          * {@inheritDoc}
          */
         @Override
-        public IfaceSpec get(String ifaceVer) {
-            var res = super.get(ifaceVer);
-
-            if (res == null) {
-                res = upstream_.get(ifaceVer);
-            }
-
-            return res;
+        public Optional<IfaceSpec> get(String ifaceVer) {
+            return Optional.ofNullable(
+                    super.get(ifaceVer).orElseGet(() -> upstream_.get(ifaceVer).orElse(null)));
         }
     }
 
@@ -101,6 +99,9 @@ public final class SpecToolRI implements SpecTool {
 
     /** Read-only concurrent view for search paths */
     private final List<URI> specDirsView_ = Collections.unmodifiableList(specDirs_);
+
+    /** Scheme providers */
+    private final ConcurrentHashMap<String, SchemeProvider> schemeProviders_ = new ConcurrentHashMap<>();
 
     /** Foreign JSON helpers */
     private final JsonFactory jsonFactory_ = JsonFactory.builder()
@@ -145,17 +146,81 @@ public final class SpecToolRI implements SpecTool {
     /**
      * {@inheritDoc}
      */
-    public IfaceSpec loadIface(String ifaceVer, List<URI> specDirs, IfaceCache cache, List<ValidationError> outErrors) {
-        // TODO:
-        var rawJson = "{}";
+    public void setSchemeProvider(String scheme, SchemeProvider provider) {
+        schemeProviders_.put(scheme, provider);
+    }
+
+    /**
+     * Attempt retrieving spec file according to FTN3 repository scheme.
+     *
+     * @param specDir Repository URI
+     * @param fileName spec filename
+     * @return Raw JSON or null
+     * @hidden
+     */
+    private String retrieveSpec(URI specDir, String fileName) {
+        for (var tree : new String[] {"final", "draft"}) {
+            var fullPath = specDir.resolve(MessageFormat.format("{0}/meta/{1}", tree, fileName));
+            var scheme = fullPath.getScheme();
+            var provider = schemeProviders_.get(scheme);
+
+            if (provider == null) {
+                throw new IllegalStateException(MessageFormat.format("No scheme provider for {0}", scheme));
+            }
+
+            var res = provider.retrieve(fullPath);
+
+            if (res.isPresent()) {
+                return res.get();
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public Optional<IfaceSpec> loadIface(
+            String ifaceVer, List<URI> specDirs, IfaceCache cache, List<ValidationError> outErrors) {
+        var spec = cache.get(ifaceVer);
+
+        if (spec != null) {
+            return spec;
+        }
+
+        // A light filter for possible injections
+        var m = Pattern.compile(IfaceSpec.RE_IFACEVER).matcher(ifaceVer);
+
+        if (!m.matches()) {
+            throw new IllegalStateException(MessageFormat.format("Invalid ifacever: {0}", ifaceVer));
+        }
+
+        var iface = m.group(1);
+        var version = m.group(2);
+
+        // See FTN3: 2.5. Interface repositories
+        // ---
+        var fileName = MessageFormat.format("{0}-{1}-iface.json", iface, version);
+        String rawJson = null;
+
+        for (var specDir : specDirs) {
+            rawJson = retrieveSpec(specDir, fileName);
+
+            if (rawJson != null) {
+                break;
+            }
+        }
+
+        if (rawJson == null) {
+            return null;
+        }
 
         var parser = new SpecParserRI(
                 jsonFactory_, (ifacever, outLoaderErrors) -> loadIface(ifacever, specDirs, cache, outLoaderErrors));
-        var spec = parser.parse(rawJson, outErrors);
+        spec = parser.parse(rawJson, outErrors);
 
-        if (spec != null) {
-            cache.store(spec);
-        }
+        spec.ifPresent((s) -> cache.store(s));
 
         return spec;
     }

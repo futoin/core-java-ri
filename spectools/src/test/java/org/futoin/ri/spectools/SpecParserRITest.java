@@ -36,17 +36,17 @@ class SpecParserRITest {
             .build();
     final SpecParser parser = new SpecParserRI(jsonFactory, (ifacever, loaderErrors) -> mockIfaceSpec(ifacever));
 
-    IfaceSpec mockIfaceSpec(String ifacever) {
+    Optional<IfaceSpec> mockIfaceSpec(String ifacever) {
         var parts = ifacever.split(":");
         var iface = parts[0];
         var version = parts[1];
         if (iface.equals("missing")) {
-            return null;
+            return Optional.empty();
         }
         var verParts = version.split("\\.");
         var major = Integer.parseInt(verParts[0]);
         var minor = Integer.parseInt(verParts[1]);
-        return new IfaceSpecRI(
+        return Optional.of(new IfaceSpecRI(
                 ifacever,
                 iface,
                 new IfaceSpecRI.Version(version, major, minor),
@@ -56,7 +56,7 @@ class SpecParserRITest {
                 Optional.empty(),
                 Optional.empty(),
                 Optional.empty(),
-                Optional.empty());
+                Optional.empty()));
     }
 
     @Test
@@ -222,7 +222,7 @@ class SpecParserRITest {
                 "BinaryData"
             ]
         }
-        """, outErrors);
+        """, outErrors).orElse(null);
 
         outErrors.forEach(ve -> System.err.println(ve.getErrorInfo()));
 
@@ -392,7 +392,7 @@ class SpecParserRITest {
             "iface": "com.example.Test",
             "version": "1.23"
         }
-        """, outErrors);
+        """, outErrors).orElse(null);
 
         assertFalse(outErrors.isEmpty());
         assertEquals(
@@ -408,7 +408,7 @@ class SpecParserRITest {
             "iface": [ "com.example.Test" ],
             "version": [ "1.23" ]
         }
-        """, outErrors);
+        """, outErrors).orElse(null);
 
         assertFalse(outErrors.isEmpty());
         assertEquals("spec: prop 'iface' is not string", outErrors.get(0).getErrorInfo());
@@ -424,7 +424,7 @@ class SpecParserRITest {
             "iface": "com.example.test",
             "version": "1.23.1"
         }
-        """, outErrors);
+        """, outErrors).orElse(null);
 
         assertFalse(outErrors.isEmpty());
         assertEquals("spec: invalid iface 'version': '1.23.1'", outErrors.get(0).getErrorInfo());
@@ -440,7 +440,7 @@ class SpecParserRITest {
             "version": "1.23",
             "ftn3rev": "1"
         }
-        """, outErrors);
+        """, outErrors).orElse(null);
 
         assertFalse(outErrors.isEmpty());
         assertEquals("spec: invalid iface 'ftn3rev': '1'", outErrors.get(0).getErrorInfo());
@@ -456,7 +456,7 @@ class SpecParserRITest {
             "version": "1.23",
             "types": []
         }
-        """, outErrors);
+        """, outErrors).orElse(null);
 
         assertFalse(outErrors.isEmpty());
         assertEquals("spec: 'types' is not object", outErrors.get(0).getErrorInfo());
@@ -472,7 +472,7 @@ class SpecParserRITest {
             "version": "1.23",
             "funcs": []
         }
-        """, outErrors);
+        """, outErrors).orElse(null);
 
         assertFalse(outErrors.isEmpty());
         assertEquals("spec: 'funcs' is not object", outErrors.get(0).getErrorInfo());
@@ -488,7 +488,7 @@ class SpecParserRITest {
             "version": "1.23",
             "inherit": []
         }
-        """, outErrors);
+        """, outErrors).orElse(null);
 
         assertFalse(outErrors.isEmpty());
         assertEquals("spec: prop 'inherit' is not string", outErrors.get(0).getErrorInfo());
@@ -504,7 +504,7 @@ class SpecParserRITest {
             "version": "1.23",
             "inherit": "missing:1.0"
         }
-        """, outErrors);
+        """, outErrors).orElse(null);
 
         assertFalse(outErrors.isEmpty());
         assertEquals(
@@ -522,7 +522,7 @@ class SpecParserRITest {
             "version": "1.23",
             "imports": "missing:1.0"
         }
-        """, outErrors);
+        """, outErrors).orElse(null);
 
         assertFalse(outErrors.isEmpty());
         assertEquals("spec: 'imports' is not array", outErrors.get(0).getErrorInfo());
@@ -538,7 +538,7 @@ class SpecParserRITest {
             "version": "1.23",
             "imports": [123]
         }
-        """, outErrors);
+        """, outErrors).orElse(null);
 
         assertFalse(outErrors.isEmpty());
         assertEquals("spec: prop 'imports' item is not string", outErrors.get(0).getErrorInfo());
@@ -554,7 +554,7 @@ class SpecParserRITest {
             "version": "1.23",
             "imports": [ "missing:1.0" ]
         }
-        """, outErrors);
+        """, outErrors).orElse(null);
 
         assertFalse(outErrors.isEmpty());
         assertEquals(
@@ -572,7 +572,7 @@ class SpecParserRITest {
             "version": "1.23",
             "requires": "Invalid"
         }
-        """, outErrors);
+        """, outErrors).orElse(null);
 
         assertFalse(outErrors.isEmpty());
         assertEquals("spec: 'requires' is not array", outErrors.get(0).getErrorInfo());
@@ -588,7 +588,7 @@ class SpecParserRITest {
             "version": "1.23",
             "requires": [ 123 ]
         }
-        """, outErrors);
+        """, outErrors).orElse(null);
 
         assertFalse(outErrors.isEmpty());
         assertEquals(
@@ -605,7 +605,7 @@ class SpecParserRITest {
             "version": "1.23",
             "requires": [ "SecureChannel", "SecureChannel" ]
         }
-        """, outErrors);
+        """, outErrors).orElse(null);
 
         assertFalse(outErrors.isEmpty());
         assertEquals(
@@ -623,7 +623,7 @@ class SpecParserRITest {
             "version": "1.23",
             "wrong_key": [ "SecureChannel", "SecureChannel" ]
         }
-        """, outErrors);
+        """, outErrors).orElse(null);
 
         assertFalse(outErrors.isEmpty());
         assertEquals(
@@ -641,7 +641,7 @@ class SpecParserRITest {
             "funcs": {},
             "types": {}
         }
-        """, outErrors);
+        """, outErrors).orElse(null);
 
         assertFalse(outErrors.isEmpty());
         assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray())
@@ -677,7 +677,7 @@ class SpecParserRITest {
                 }
             }
         }
-        """, outErrors);
+        """, outErrors).orElse(null);
 
         assertFalse(outErrors.isEmpty());
         assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray()).isEqualTo(new String[] {
@@ -728,7 +728,7 @@ class SpecParserRITest {
                 }
             }
         }
-        """, outErrors);
+        """, outErrors).orElse(null);
 
         assertFalse(outErrors.isEmpty());
         assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray()).isEqualTo(new String[] {
@@ -785,7 +785,7 @@ class SpecParserRITest {
                 }
             }
         }
-        """, outErrors);
+        """, outErrors).orElse(null);
 
         assertFalse(outErrors.isEmpty());
         assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray()).isEqualTo(new String[] {
@@ -812,7 +812,7 @@ class SpecParserRITest {
         assertThrows(ValidationError.class, () -> {
             parser.parse("""
                     []
-                    """, outErrors);
+                    """, outErrors).orElse(null);
         });
         assertThrows(ValidationError.class, () -> {
             parser.parse("""
@@ -823,7 +823,7 @@ class SpecParserRITest {
                             }
                         }
                     }
-                    """, outErrors);
+                    """, outErrors).orElse(null);
         });
         assertThrows(ValidationError.class, () -> {
             parser.parse("""
@@ -832,7 +832,7 @@ class SpecParserRITest {
                             "f1": []
                         }
                     }
-                    """, outErrors);
+                    """, outErrors).orElse(null);
         });
         assertThrows(ValidationError.class, () -> {
             parser.parse("""
@@ -843,7 +843,7 @@ class SpecParserRITest {
                             }
                         }
                     }
-                    """, outErrors);
+                    """, outErrors).orElse(null);
         });
         assertThrows(ValidationError.class, () -> {
             parser.parse("""
@@ -854,7 +854,7 @@ class SpecParserRITest {
                             }
                         }
                     }
-                    """, outErrors);
+                    """, outErrors).orElse(null);
         });
 
         assertFalse(outErrors.isEmpty());
@@ -882,7 +882,7 @@ class SpecParserRITest {
                 "T5": "T4"
             }
         }
-        """, outErrors);
+        """, outErrors).orElse(null);
 
         assertFalse(outErrors.isEmpty());
         assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray()).isEqualTo(new String[] {
@@ -903,7 +903,7 @@ class SpecParserRITest {
             "version": "1.23",
             "ftn3rev": "2.0"
         }
-        """, outErrors);
+        """, outErrors).orElse(null);
 
         assertFalse(outErrors.isEmpty());
         assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray())
@@ -921,7 +921,7 @@ class SpecParserRITest {
             "version": "1.23",
             "ftn3rev": "1.999"
         }
-        """, outErrors);
+        """, outErrors).orElse(null);
 
         assertFalse(outErrors.isEmpty());
         assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray())
@@ -1015,7 +1015,7 @@ class SpecParserRITest {
             },
             "requires": [ "MessageSignature", "BiDirectChannel"]
         }
-        """, outErrors);
+        """, outErrors).orElse(null);
 
         assertFalse(outErrors.isEmpty());
         assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray()).isEqualTo(new String[] {
@@ -1078,7 +1078,7 @@ class SpecParserRITest {
             },
             "requires": [ "BinaryData"]
         }
-        """, outErrors);
+        """, outErrors).orElse(null);
 
         assertFalse(outErrors.isEmpty());
         assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray()).isEqualTo(new String[] {
@@ -1106,7 +1106,7 @@ class SpecParserRITest {
                 }
             }
         }
-        """, outErrors);
+        """, outErrors).orElse(null);
 
         assertFalse(outErrors.isEmpty());
         assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray()).isEqualTo(new String[] {
@@ -1197,7 +1197,7 @@ class SpecParserRITest {
             },
             "requires": [ "MessageSignature", "BiDirectChannel"]
         }
-        """, outErrors);
+        """, outErrors).orElse(null);
 
         assertFalse(outErrors.isEmpty());
         assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray()).isEqualTo(new String[] {
@@ -1311,7 +1311,7 @@ class SpecParserRITest {
             },
             "requires": [ "MessageSignature", "BiDirectChannel"]
         }
-        """, outErrors);
+        """, outErrors).orElse(null);
 
         assertFalse(outErrors.isEmpty());
         assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray()).isEqualTo(new String[] {
@@ -1424,7 +1424,7 @@ class SpecParserRITest {
             },
             "requires": [ "MessageSignature", "BiDirectChannel"]
         }
-        """, outErrors);
+        """, outErrors).orElse(null);
 
         assertFalse(outErrors.isEmpty());
         assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray()).isEqualTo(new String[] {
@@ -1536,7 +1536,7 @@ class SpecParserRITest {
             },
             "requires": [ "MessageSignature", "BiDirectChannel"]
         }
-        """, outErrors);
+        """, outErrors).orElse(null);
 
         assertFalse(outErrors.isEmpty());
         assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray()).isEqualTo(new String[] {
@@ -1647,7 +1647,7 @@ class SpecParserRITest {
             },
             "requires": [ "MessageSignature", "BiDirectChannel"]
         }
-        """, outErrors);
+        """, outErrors).orElse(null);
 
         assertFalse(outErrors.isEmpty());
         assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray()).isEqualTo(new String[] {
@@ -1754,7 +1754,7 @@ class SpecParserRITest {
             },
             "requires": [ "MessageSignature", "BiDirectChannel"]
         }
-        """, outErrors);
+        """, outErrors).orElse(null);
 
         assertFalse(outErrors.isEmpty());
         assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray()).isEqualTo(new String[] {
@@ -1860,7 +1860,7 @@ class SpecParserRITest {
             },
             "requires": [ "MessageSignature", "BiDirectChannel"]
         }
-        """, outErrors);
+        """, outErrors).orElse(null);
 
         assertFalse(outErrors.isEmpty());
         assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray()).isEqualTo(new String[] {
@@ -1965,7 +1965,7 @@ class SpecParserRITest {
             },
             "requires": [ "MessageSignature", "BiDirectChannel"]
         }
-        """, outErrors);
+        """, outErrors).orElse(null);
 
         assertFalse(outErrors.isEmpty());
         assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray()).isEqualTo(new String[] {
