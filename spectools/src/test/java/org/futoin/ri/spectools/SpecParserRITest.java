@@ -229,6 +229,7 @@ class SpecParserRITest {
         assertTrue(outErrors.isEmpty());
         assertNotNull(ifaceSpec);
 
+        assertEquals("com.example.test:1.23", ifaceSpec.ifacever());
         assertEquals(1, ifaceSpec.version().major());
         assertEquals(23, ifaceSpec.version().minor());
         assertThat(ifaceSpec.ftn3rev())

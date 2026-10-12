@@ -18,12 +18,21 @@
 package org.futoin.ri.spectools;
 
 import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
 import java.text.MessageFormat;
+import java.time.Duration;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import java.util.regex.Pattern;
 import org.futoin.api.spec.IfaceSpec;
 import org.futoin.api.spec.SpecTool;
@@ -35,6 +44,12 @@ import tools.jackson.core.util.JsonRecyclerPools;
  * SpecTool reference implementation for Java technology
  */
 public final class SpecToolRI implements SpecTool {
+    /**
+     * class logger
+     * @hidden
+     */
+    private static Logger LOGGER = Logger.getLogger(SpecToolRI.class.getName());
+
     /**
      * IfaceSpec runtime persistent cache Reference Implementation
      */
@@ -94,6 +109,9 @@ public final class SpecToolRI implements SpecTool {
     /** Global iface cache */
     private static final IfaceCacheRI GLOBAL_CACHE = new IfaceCacheRI();
 
+    /** Local iface cache */
+    private final IfaceCacheRI instanceCache_;
+
     /** Concurrent spec search paths */
     private final List<URI> specDirs_ = new CopyOnWriteArrayList<>();
 
@@ -109,16 +127,32 @@ public final class SpecToolRI implements SpecTool {
             .build();
 
     /**
-     * C-tor
-     * @hidden
+     * Default c-tor for common shared global cache
      */
-    public SpecToolRI() {}
+    public SpecToolRI() {
+        this(false);
+    }
+
+    /**
+     * Default c-tor with option to configure a cache only for this instance.
+     * @param useInstanceCache if true, setup instance cache
+     */
+    public SpecToolRI(boolean useInstanceCache) {
+        instanceCache_ = useInstanceCache ? new ProxyIfaceCacheRI(GLOBAL_CACHE) : GLOBAL_CACHE;
+    }
 
     /**
      * {@inheritDoc}
      */
     public IfaceCache globalCache() {
         return GLOBAL_CACHE;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public IfaceCache instanceCache() {
+        return instanceCache_;
     }
 
     /**
@@ -132,6 +166,11 @@ public final class SpecToolRI implements SpecTool {
      * {@inheritDoc}
      */
     public void setSpecDirs(List<URI> specDirs) {
+        LOGGER.fine("New specDirs");
+        for (var specDir : specDirs) {
+            LOGGER.fine(MessageFormat.format(".. adding specDir: ''{0}''", specDir));
+        }
+
         specDirs_.clear();
         specDirs_.addAll(specDirs);
     }
@@ -140,6 +179,7 @@ public final class SpecToolRI implements SpecTool {
      * {@inheritDoc}
      */
     public void addSpecDir(URI specDir) {
+        LOGGER.fine(MessageFormat.format("Adding specDir: ''{0}''", specDir));
         specDirs_.add(specDir);
     }
 
@@ -147,7 +187,94 @@ public final class SpecToolRI implements SpecTool {
      * {@inheritDoc}
      */
     public void setSchemeProvider(String scheme, SchemeProvider provider) {
+        LOGGER.fine(MessageFormat.format("Adding scheme provider: ''{0}''", scheme));
         schemeProviders_.put(scheme, provider);
+    }
+
+    /**
+     * Add default "jar" scheme provider.
+     * @hidden
+     */
+    public void addJarProvider() {
+        setSchemeProvider("jar", (uri) -> {
+            // TODO
+            return Optional.empty();
+        });
+    }
+
+    /**
+     * Add default "file" scheme provider.
+     */
+    public void addFileProvider() {
+        setSchemeProvider("file", (uri) -> {
+            try {
+                // FTN3 requires UTF-8 encoding
+                var data = Files.readAllBytes(Paths.get(uri));
+                return Optional.of(new String(data, StandardCharsets.UTF_8));
+            } catch (Throwable ex) {
+                LOGGER.log(Level.FINE, MessageFormat.format("Failed to retrieve ''{0}''", uri), ex);
+                return Optional.empty();
+            }
+        });
+    }
+
+    /** Default connection timeout in seconds */
+    public static final int DEFAULT_HTTP_CONN_TIMEOUT = 10;
+
+    /** Default request timeout in seconds */
+    public static final int DEFAULT_HTTP_REQ_TIMEOUT = 15;
+
+    /**
+     * Add default "http" and "https" scheme provider.
+     */
+    public void addHttpProvider() {
+        var httpClient = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(DEFAULT_HTTP_CONN_TIMEOUT))
+                // Require up to date URLs
+                .followRedirects(HttpClient.Redirect.NEVER)
+                // Predictable behavior with internal repositories
+                .version(HttpClient.Version.HTTP_1_1)
+                .build();
+        addHttpProvider(httpClient);
+    }
+
+    /**
+     * Add "http" and "https" scheme provider with custom HttpClient.
+     *
+     * @param httpClient custom client instace.
+     */
+    public void addHttpProvider(final HttpClient httpClient) {
+        SchemeProvider prov = (URI uri) -> {
+            var req = HttpRequest.newBuilder()
+                    .GET()
+                    .setHeader("User-Agent", MessageFormat.format("FutoIn SpecToolRI/ftn3{0}", IfaceSpec.FTN3_VER))
+                    .setHeader("Accept", "application/json")
+                    .uri(uri)
+                    .timeout(Duration.ofSeconds(DEFAULT_HTTP_REQ_TIMEOUT))
+                    .build();
+
+            try {
+                var rsp = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
+                switch (rsp.statusCode()) {
+                    case 200:
+                        return Optional.of(rsp.body());
+                    case 404:
+                        return Optional.empty();
+                    default:
+                        LOGGER.log(
+                                Level.WARNING,
+                                MessageFormat.format(
+                                        "Failed to retrieve ''{0}'' code: ''{1}''", uri, rsp.statusCode()));
+                        return Optional.empty();
+                }
+            } catch (Throwable ex) {
+                LOGGER.log(Level.WARNING, MessageFormat.format("Failed to retrieve ''{0}''", uri), ex);
+                return Optional.empty();
+            }
+        };
+
+        setSchemeProvider("http", prov);
+        setSchemeProvider("https", prov);
     }
 
     /**
@@ -165,9 +292,10 @@ public final class SpecToolRI implements SpecTool {
             var provider = schemeProviders_.get(scheme);
 
             if (provider == null) {
-                throw new IllegalStateException(MessageFormat.format("No scheme provider for {0}", scheme));
+                throw new IllegalStateException(MessageFormat.format("No scheme provider for ''{0}''", scheme));
             }
 
+            LOGGER.fine(MessageFormat.format("Attempting to load: ''{0}''", fullPath));
             var res = provider.retrieve(fullPath);
 
             if (res.isPresent()) {
@@ -185,7 +313,7 @@ public final class SpecToolRI implements SpecTool {
             String ifaceVer, List<URI> specDirs, IfaceCache cache, List<ValidationError> outErrors) {
         var spec = cache.get(ifaceVer);
 
-        if (spec != null) {
+        if (spec.isPresent()) {
             return spec;
         }
 
@@ -204,6 +332,8 @@ public final class SpecToolRI implements SpecTool {
         var fileName = MessageFormat.format("{0}-{1}-iface.json", iface, version);
         String rawJson = null;
 
+        LOGGER.fine(MessageFormat.format("Searching spec: ''{0}''", fileName));
+
         for (var specDir : specDirs) {
             rawJson = retrieveSpec(specDir, fileName);
 
@@ -213,7 +343,8 @@ public final class SpecToolRI implements SpecTool {
         }
 
         if (rawJson == null) {
-            return null;
+            LOGGER.warning(MessageFormat.format("Failed to load spec: ''{0}''", ifaceVer));
+            return Optional.empty();
         }
 
         var parser = new SpecParserRI(

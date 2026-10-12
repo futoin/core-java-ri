@@ -1,0 +1,26 @@
+{
+    "iface": "com.example.test",
+    "version": "1.1",
+    "ftn3rev": "1.9",
+    "imports": [
+        "com.example.import:1.0"
+    ],
+    "types": {
+        "CustomInt": {
+            "type": "integer",
+            "min": 1,
+            "max": 255
+        }
+    },
+    "funcs": {
+        "customFunc": {
+            "params": {
+                "param_one": "string",
+                "param_two": "CustomInt"
+            },
+            "results": {
+                "result_one": "CustomInt"
+            }
+        }
+    }
+}

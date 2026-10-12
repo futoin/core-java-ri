@@ -225,7 +225,7 @@ public final class SpecParserRI implements SpecParser {
             return Optional.empty();
         }
 
-        var ifacever = MessageFormat.format("{0}:{1}", iface, version);
+        var ifacever = MessageFormat.format("{0}:{1}", iface, version.text());
         var spec = new IfaceSpecRI(
                 ifacever,
                 iface,
