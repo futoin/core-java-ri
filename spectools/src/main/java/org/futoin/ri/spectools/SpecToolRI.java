@@ -31,12 +31,12 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
 import org.futoin.api.spec.IfaceSpec;
 import org.futoin.api.spec.SpecTool;
-import org.futoin.api.spec.ValidationError;
 import tools.jackson.core.json.JsonFactory;
 import tools.jackson.core.util.JsonRecyclerPools;
 
@@ -310,7 +310,7 @@ public final class SpecToolRI implements SpecTool {
      * {@inheritDoc}
      */
     public Optional<IfaceSpec> loadIface(
-            String ifaceVer, List<URI> specDirs, IfaceCache cache, List<ValidationError> outErrors) {
+            String ifaceVer, List<URI> specDirs, IfaceCache cache, Consumer<List<String>> onErrors) {
         var spec = cache.get(ifaceVer);
 
         if (spec.isPresent()) {
@@ -348,8 +348,8 @@ public final class SpecToolRI implements SpecTool {
         }
 
         var parser = new SpecParserRI(
-                jsonFactory_, (ifacever, outLoaderErrors) -> loadIface(ifacever, specDirs, cache, outLoaderErrors));
-        spec = parser.parse(rawJson, outErrors);
+                jsonFactory_, (ifacever, onLoaderErrors) -> loadIface(ifacever, specDirs, cache, onLoaderErrors));
+        spec = parser.parse(rawJson, onErrors);
 
         spec.ifPresent((s) -> cache.store(s));
 

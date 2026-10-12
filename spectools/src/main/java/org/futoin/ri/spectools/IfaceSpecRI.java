@@ -21,11 +21,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import org.futoin.api.spec.IfaceSpec;
 import org.futoin.api.spec.TransitSpec;
-import org.futoin.api.spec.ValidationError;
 
 /**
  * IfaceSpec Reference Implementation
@@ -174,7 +174,7 @@ public final record IfaceSpecRI(
          */
         public static final record Field(int itemOrder, IfaceSpec.Type type, boolean optional, Optional<String> desc)
                 implements IfaceSpec.Type.Field {
-            public boolean validate(TransitSpec.Value value, List<ValidationError> outErrors) {
+            public boolean validate(TransitSpec.Value value, Consumer<List<String>> onErrors) {
                 return false;
             }
         }
@@ -182,7 +182,7 @@ public final record IfaceSpecRI(
         /**
          * {@inheritDoc}
          */
-        public boolean validate(TransitSpec.Value value, List<ValidationError> outErrors) {
+        public boolean validate(TransitSpec.Value value, Consumer<List<String>> onErrors) {
             return false;
         }
 
@@ -295,7 +295,7 @@ public final record IfaceSpecRI(
             /**
              * {@inheritDoc}
              */
-            public boolean validate(TransitSpec.Value value, List<ValidationError> outErrors) {
+            public boolean validate(TransitSpec.Value value, Consumer<List<String>> onErrors) {
                 return false;
             }
         }
@@ -311,7 +311,7 @@ public final record IfaceSpecRI(
             /**
              * {@inheritDoc}
              */
-            public boolean validate(TransitSpec.Value value, List<ValidationError> outErrors) {
+            public boolean validate(TransitSpec.Value value, Consumer<List<String>> onErrors) {
                 return false;
             }
         }
@@ -319,14 +319,14 @@ public final record IfaceSpecRI(
         /**
          * {@inheritDoc}
          */
-        public boolean validate(TransitSpec.Request request, List<ValidationError> outErrors) {
+        public boolean validate(TransitSpec.Request request, Consumer<List<String>> onErrors) {
             return false;
         }
 
         /**
          * {@inheritDoc}
          */
-        public boolean validate(TransitSpec.Response response, List<ValidationError> outErrors) {
+        public boolean validate(TransitSpec.Response response, Consumer<List<String>> onErrors) {
             return false;
         }
     }

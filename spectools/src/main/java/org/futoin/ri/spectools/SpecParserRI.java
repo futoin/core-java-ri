@@ -50,13 +50,10 @@ public final class SpecParserRI implements SpecParser {
     private final Loader loader;
 
     /** output errors */
-    private List<ValidationError> outErrors;
+    private List<String> outErrors;
 
     /** error context */
     private final List<String> context = new ArrayList<>();
-
-    /** last added error */
-    private ValidationError lastError = null;
 
     // ---
     /** iface name regex */
@@ -95,10 +92,19 @@ public final class SpecParserRI implements SpecParser {
     }
 
     /**
+     * Prepare the parser for new operation
+     */
+    private void reset() {
+        outErrors = new ArrayList<>();
+        context.clear();
+        context.add("spec");
+    }
+
+    /**
      * {@inheritDoc}
      */
-    public Optional<IfaceSpec> parse(String rawJson, List<ValidationError> outErrors) {
-        this.outErrors = outErrors;
+    public Optional<IfaceSpec> parse(String rawJson, Consumer<List<String>> onErrors) {
+        reset();
 
         // This is intentionally implemented as low level parsing to fine control
         // FTN3 specification features as direct code, but not other obscure way,
@@ -115,7 +121,6 @@ public final class SpecParserRI implements SpecParser {
 
         try (var currentParser = jsonFactory.createParser(ObjectReadContext.empty(), rawJson)) {
             parser = currentParser;
-            pushContext("spec");
 
             token = parser.nextToken();
             assertToken(JsonToken.START_OBJECT, "missing start");
@@ -217,28 +222,32 @@ public final class SpecParserRI implements SpecParser {
 
             token = parser.currentToken();
             checkToken(JsonToken.END_OBJECT, "missing end");
+
+            if (!outErrors.isEmpty()) {
+                return Optional.empty();
+            }
+
+            var ifacever = MessageFormat.format("{0}:{1}", iface, version.text());
+            var spec = new IfaceSpecRI(
+                    ifacever,
+                    iface,
+                    version,
+                    Optional.ofNullable(ftn3rev),
+                    Optional.ofNullable(types),
+                    Optional.ofNullable(funcs),
+                    Optional.ofNullable(desc),
+                    Optional.ofNullable(inherit),
+                    Optional.ofNullable(imports),
+                    Optional.ofNullable(requires));
+
+            return hydrate(spec);
         } finally {
-            popContext();
+            if ((onErrors != null) && !outErrors.isEmpty()) {
+                onErrors.accept(outErrors);
+            }
+
+            outErrors = null;
         }
-
-        if (!outErrors.isEmpty()) {
-            return Optional.empty();
-        }
-
-        var ifacever = MessageFormat.format("{0}:{1}", iface, version.text());
-        var spec = new IfaceSpecRI(
-                ifacever,
-                iface,
-                version,
-                Optional.ofNullable(ftn3rev),
-                Optional.ofNullable(types),
-                Optional.ofNullable(funcs),
-                Optional.ofNullable(desc),
-                Optional.ofNullable(inherit),
-                Optional.ofNullable(imports),
-                Optional.ofNullable(requires));
-
-        return hydrate(spec, outErrors);
     }
 
     /**
@@ -916,11 +925,7 @@ public final class SpecParserRI implements SpecParser {
      * @return loaded dependency spec or null
      */
     private IfaceSpec loadDependency(String ifacever) {
-        // Make existing errors do not affect dependency loading
-        var outLoaderErrors = new ArrayList<ValidationError>();
-        var res = loader.loadIface(ifacever, outLoaderErrors);
-        outErrors.addAll(outLoaderErrors);
-
+        var res = loader.loadIface(ifacever, (errs) -> outErrors.addAll(errs));
         return res.orElse(null);
     }
 
@@ -931,8 +936,8 @@ public final class SpecParserRI implements SpecParser {
      */
     private void addError(String err, Object... args) {
         err = MessageFormat.format(err, args);
-        lastError = new ValidationError(String.join(":", context), err);
-        outErrors.add(lastError);
+        err = MessageFormat.format("{0}: {1}", String.join(":", context), err);
+        outErrors.add(err);
     }
 
     /**
@@ -974,7 +979,7 @@ public final class SpecParserRI implements SpecParser {
      */
     private void assertToken(JsonToken reference, String err, Object... args) {
         if (!checkToken(reference, err, args)) {
-            throw lastError;
+            throw new ValidationError(ValidationError.InternalError, outErrors.get(outErrors.size() - 1));
         }
     }
 
@@ -1193,10 +1198,9 @@ public final class SpecParserRI implements SpecParser {
      * types.
      *
      * @param spec Parsed spec object.
-     * @param outErrors output errors.
      * @return new frozen spec or null on errors.
      */
-    private Optional<IfaceSpec> hydrate(final IfaceSpecRI spec, List<ValidationError> outErrors) {
+    private Optional<IfaceSpec> hydrate(final IfaceSpecRI spec) {
         spec.types().ifPresent((types) -> hydrateTypes(spec, types));
         spec.funcs().ifPresent((funcs) -> hydrateFuncs(spec, funcs));
 
@@ -1230,7 +1234,7 @@ public final class SpecParserRI implements SpecParser {
                 Optional.ofNullable(frozen.imports),
                 Optional.ofNullable(frozen.requires));
 
-        if (!validate(frozenSpec, outErrors)) {
+        if (!validateInner(frozenSpec)) {
             return Optional.empty();
         }
 
@@ -1240,15 +1244,32 @@ public final class SpecParserRI implements SpecParser {
     /**
      * {@inheritDoc}
      */
-    public boolean validate(IfaceSpec spec, List<ValidationError> outErrors) {
-        pushContext("spec");
+    public boolean validate(IfaceSpec spec, Consumer<List<String>> onErrors) {
+        reset();
+
+        try {
+            return validateInner(spec);
+        } finally {
+            if ((onErrors != null) && !outErrors.isEmpty()) {
+                onErrors.accept(outErrors);
+            }
+
+            outErrors = null;
+        }
+    }
+
+    /**
+     * Internal validation.
+     * @param spec iface object
+     * @return true on success
+     */
+    private boolean validateInner(IfaceSpec spec) {
         var ftn3rev = spec.ftn3rev().orElse(new IfaceSpecRI.Version("1.0", 1, 0));
         final int ftn3major = ftn3rev.major();
         final int ftn3minor = ftn3rev.minor();
 
         if (ftn3major != 1 || ftn3minor > 9) {
             addError("unsupported ftn3rev: ''{0}''", ftn3rev.text());
-            popContext();
             return false;
         }
 
@@ -1532,14 +1553,13 @@ public final class SpecParserRI implements SpecParser {
             }
         }
 
-        popContext();
         return outErrors.isEmpty();
     }
 
     /**
      * {@inheritDoc}
      */
-    public boolean checkBackwardCompat(IfaceSpec spec, List<ValidationError> outErrors) {
+    public boolean checkBackwardCompat(IfaceSpec spec, Consumer<List<String>> onErrors) {
         return false;
     }
 }

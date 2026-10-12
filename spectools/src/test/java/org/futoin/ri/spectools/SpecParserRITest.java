@@ -61,7 +61,7 @@ class SpecParserRITest {
 
     @Test
     void complexTest() {
-        var outErrors = new ArrayList<ValidationError>();
+        var outErrors = new ArrayList<String>();
         var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
@@ -222,9 +222,9 @@ class SpecParserRITest {
                 "BinaryData"
             ]
         }
-        """, outErrors).orElse(null);
+        """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
-        outErrors.forEach(ve -> System.err.println(ve.getErrorInfo()));
+        outErrors.forEach(ve -> System.err.println(ve));
 
         assertTrue(outErrors.isEmpty());
         assertNotNull(ifaceSpec);
@@ -387,254 +387,245 @@ class SpecParserRITest {
 
     @Test
     void invalidIfaceIdentifier() {
-        var outErrors = new ArrayList<ValidationError>();
+        var outErrors = new ArrayList<String>();
         var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.Test",
             "version": "1.23"
         }
-        """, outErrors).orElse(null);
+        """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
         assertFalse(outErrors.isEmpty());
-        assertEquals(
-                "spec: invalid iface name: 'com.example.Test'", outErrors.get(0).getErrorInfo());
+        assertEquals("spec: invalid iface name: 'com.example.Test'", outErrors.get(0));
         assertNull(ifaceSpec);
     }
 
     @Test
     void invalidIfaceTypes() {
-        var outErrors = new ArrayList<ValidationError>();
+        var outErrors = new ArrayList<String>();
         var ifaceSpec = parser.parse("""
         {
             "iface": [ "com.example.Test" ],
             "version": [ "1.23" ]
         }
-        """, outErrors).orElse(null);
+        """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
         assertFalse(outErrors.isEmpty());
-        assertEquals("spec: prop 'iface' is not string", outErrors.get(0).getErrorInfo());
-        assertEquals("spec: prop 'version' is not string", outErrors.get(1).getErrorInfo());
+        assertEquals("spec: prop 'iface' is not string", outErrors.get(0));
+        assertEquals("spec: prop 'version' is not string", outErrors.get(1));
         assertNull(ifaceSpec);
     }
 
     @Test
     void invalidVersion() {
-        var outErrors = new ArrayList<ValidationError>();
+        var outErrors = new ArrayList<String>();
         var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
             "version": "1.23.1"
         }
-        """, outErrors).orElse(null);
+        """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
         assertFalse(outErrors.isEmpty());
-        assertEquals("spec: invalid iface 'version': '1.23.1'", outErrors.get(0).getErrorInfo());
+        assertEquals("spec: invalid iface 'version': '1.23.1'", outErrors.get(0));
         assertNull(ifaceSpec);
     }
 
     @Test
     void invalidFtn3Rev() {
-        var outErrors = new ArrayList<ValidationError>();
+        var outErrors = new ArrayList<String>();
         var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
             "version": "1.23",
             "ftn3rev": "1"
         }
-        """, outErrors).orElse(null);
+        """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
         assertFalse(outErrors.isEmpty());
-        assertEquals("spec: invalid iface 'ftn3rev': '1'", outErrors.get(0).getErrorInfo());
+        assertEquals("spec: invalid iface 'ftn3rev': '1'", outErrors.get(0));
         assertNull(ifaceSpec);
     }
 
     @Test
     void invalidTypes() {
-        var outErrors = new ArrayList<ValidationError>();
+        var outErrors = new ArrayList<String>();
         var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
             "version": "1.23",
             "types": []
         }
-        """, outErrors).orElse(null);
+        """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
         assertFalse(outErrors.isEmpty());
-        assertEquals("spec: 'types' is not object", outErrors.get(0).getErrorInfo());
+        assertEquals("spec: 'types' is not object", outErrors.get(0));
         assertNull(ifaceSpec);
     }
 
     @Test
     void invalidFuncs() {
-        var outErrors = new ArrayList<ValidationError>();
+        var outErrors = new ArrayList<String>();
         var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
             "version": "1.23",
             "funcs": []
         }
-        """, outErrors).orElse(null);
+        """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
         assertFalse(outErrors.isEmpty());
-        assertEquals("spec: 'funcs' is not object", outErrors.get(0).getErrorInfo());
+        assertEquals("spec: 'funcs' is not object", outErrors.get(0));
         assertNull(ifaceSpec);
     }
 
     @Test
     void invalidInherit() {
-        var outErrors = new ArrayList<ValidationError>();
+        var outErrors = new ArrayList<String>();
         var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
             "version": "1.23",
             "inherit": []
         }
-        """, outErrors).orElse(null);
+        """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
         assertFalse(outErrors.isEmpty());
-        assertEquals("spec: prop 'inherit' is not string", outErrors.get(0).getErrorInfo());
+        assertEquals("spec: prop 'inherit' is not string", outErrors.get(0));
         assertNull(ifaceSpec);
     }
 
     @Test
     void unknownInherit() {
-        var outErrors = new ArrayList<ValidationError>();
+        var outErrors = new ArrayList<String>();
         var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
             "version": "1.23",
             "inherit": "missing:1.0"
         }
-        """, outErrors).orElse(null);
+        """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
         assertFalse(outErrors.isEmpty());
-        assertEquals(
-                "spec: Failed to load spec parent:'missing:1.0'",
-                outErrors.get(0).getErrorInfo());
+        assertEquals("spec: Failed to load spec parent:'missing:1.0'", outErrors.get(0));
         assertNull(ifaceSpec);
     }
 
     @Test
     void invalidImports() {
-        var outErrors = new ArrayList<ValidationError>();
+        var outErrors = new ArrayList<String>();
         var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
             "version": "1.23",
             "imports": "missing:1.0"
         }
-        """, outErrors).orElse(null);
+        """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
         assertFalse(outErrors.isEmpty());
-        assertEquals("spec: 'imports' is not array", outErrors.get(0).getErrorInfo());
+        assertEquals("spec: 'imports' is not array", outErrors.get(0));
         assertNull(ifaceSpec);
     }
 
     @Test
     void invalidImportsNested() {
-        var outErrors = new ArrayList<ValidationError>();
+        var outErrors = new ArrayList<String>();
         var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
             "version": "1.23",
             "imports": [123]
         }
-        """, outErrors).orElse(null);
+        """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
         assertFalse(outErrors.isEmpty());
-        assertEquals("spec: prop 'imports' item is not string", outErrors.get(0).getErrorInfo());
+        assertEquals("spec: prop 'imports' item is not string", outErrors.get(0));
         assertNull(ifaceSpec);
     }
 
     @Test
     void missingImports() {
-        var outErrors = new ArrayList<ValidationError>();
+        var outErrors = new ArrayList<String>();
         var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
             "version": "1.23",
             "imports": [ "missing:1.0" ]
         }
-        """, outErrors).orElse(null);
+        """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
         assertFalse(outErrors.isEmpty());
-        assertEquals(
-                "spec: Failed to load spec import:'missing:1.0'",
-                outErrors.get(0).getErrorInfo());
+        assertEquals("spec: Failed to load spec import:'missing:1.0'", outErrors.get(0));
         assertNull(ifaceSpec);
     }
 
     @Test
     void invalidRequires() {
-        var outErrors = new ArrayList<ValidationError>();
+        var outErrors = new ArrayList<String>();
         var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
             "version": "1.23",
             "requires": "Invalid"
         }
-        """, outErrors).orElse(null);
+        """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
         assertFalse(outErrors.isEmpty());
-        assertEquals("spec: 'requires' is not array", outErrors.get(0).getErrorInfo());
+        assertEquals("spec: 'requires' is not array", outErrors.get(0));
         assertNull(ifaceSpec);
     }
 
     @Test
     void invalidRequiresNested() {
-        var outErrors = new ArrayList<ValidationError>();
+        var outErrors = new ArrayList<String>();
         var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
             "version": "1.23",
             "requires": [ 123 ]
         }
-        """, outErrors).orElse(null);
+        """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
         assertFalse(outErrors.isEmpty());
-        assertEquals(
-                "spec: prop 'requires' item is not string", outErrors.get(0).getErrorInfo());
+        assertEquals("spec: prop 'requires' item is not string", outErrors.get(0));
         assertNull(ifaceSpec);
     }
 
     @Test
     void duplicateRequires() {
-        var outErrors = new ArrayList<ValidationError>();
+        var outErrors = new ArrayList<String>();
         var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
             "version": "1.23",
             "requires": [ "SecureChannel", "SecureChannel" ]
         }
-        """, outErrors).orElse(null);
+        """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
         assertFalse(outErrors.isEmpty());
-        assertEquals(
-                "spec: duplicate 'requires' item: 'SecureChannel'",
-                outErrors.get(0).getErrorInfo());
+        assertEquals("spec: duplicate 'requires' item: 'SecureChannel'", outErrors.get(0));
         assertNull(ifaceSpec);
     }
 
     @Test
     void unknownKey() {
-        var outErrors = new ArrayList<ValidationError>();
+        var outErrors = new ArrayList<String>();
         var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
             "version": "1.23",
             "wrong_key": [ "SecureChannel", "SecureChannel" ]
         }
-        """, outErrors).orElse(null);
+        """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
         assertFalse(outErrors.isEmpty());
-        assertEquals(
-                "spec: unknown FTN3 spec section: 'wrong_key'", outErrors.get(0).getErrorInfo());
+        assertEquals("spec: unknown FTN3 spec section: 'wrong_key'", outErrors.get(0));
         assertNull(ifaceSpec);
     }
 
     @Test
     void emptyTypesFuncs() {
-        var outErrors = new ArrayList<ValidationError>();
+        var outErrors = new ArrayList<String>();
         var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
@@ -642,17 +633,17 @@ class SpecParserRITest {
             "funcs": {},
             "types": {}
         }
-        """, outErrors).orElse(null);
+        """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray())
+        assertThat(outErrors.stream().toArray())
                 .isEqualTo(new String[] {"spec: 'funcs' is empty", "spec: 'types' is empty"});
         assertNull(ifaceSpec);
     }
 
     @Test
     void wrongAttributeTypes() {
-        var outErrors = new ArrayList<ValidationError>();
+        var outErrors = new ArrayList<String>();
         var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
@@ -678,10 +669,10 @@ class SpecParserRITest {
                 }
             }
         }
-        """, outErrors).orElse(null);
+        """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray()).isEqualTo(new String[] {
+        assertThat(outErrors.stream().toArray()).isEqualTo(new String[] {
             "spec:funcs[f1]: prop 'maxreqsize' is not string",
             "spec:funcs[f2]: prop 'maxrspsize' has invalid format",
             "spec:funcs[f2]: prop 'heavy' can be set only to 'true'",
@@ -694,7 +685,7 @@ class SpecParserRITest {
 
     @Test
     void wrongTypesCases() {
-        var outErrors = new ArrayList<ValidationError>();
+        var outErrors = new ArrayList<String>();
         var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
@@ -729,10 +720,10 @@ class SpecParserRITest {
                 }
             }
         }
-        """, outErrors).orElse(null);
+        """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray()).isEqualTo(new String[] {
+        assertThat(outErrors.stream().toArray()).isEqualTo(new String[] {
             "spec:types[t1]: invalid type name: 't1'",
             "spec:types[T2]: prop 'type variation in type alias' item is not string",
             "spec:types[T2]: type variation is empty",
@@ -754,7 +745,7 @@ class SpecParserRITest {
 
     @Test
     void wrongFuncsCases() {
-        var outErrors = new ArrayList<ValidationError>();
+        var outErrors = new ArrayList<String>();
         var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
@@ -786,10 +777,10 @@ class SpecParserRITest {
                 }
             }
         }
-        """, outErrors).orElse(null);
+        """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray()).isEqualTo(new String[] {
+        assertThat(outErrors.stream().toArray()).isEqualTo(new String[] {
             "spec:funcs[F1]: invalid func name: 'F1'",
             "spec:funcs[F1]:params[P1]: invalid param name: 'P1'",
             "spec:funcs[F1]:params[P1]: unknown FTN3 func param property: 'unknown_key'",
@@ -809,11 +800,11 @@ class SpecParserRITest {
 
     @Test
     void assertToken() {
-        var outErrors = new ArrayList<ValidationError>();
+        var outErrors = new ArrayList<String>();
         assertThrows(ValidationError.class, () -> {
             parser.parse("""
                     []
-                    """, outErrors).orElse(null);
+                    """, (errs) -> outErrors.addAll(errs)).orElse(null);
         });
         assertThrows(ValidationError.class, () -> {
             parser.parse("""
@@ -824,7 +815,7 @@ class SpecParserRITest {
                             }
                         }
                     }
-                    """, outErrors).orElse(null);
+                    """, (errs) -> outErrors.addAll(errs)).orElse(null);
         });
         assertThrows(ValidationError.class, () -> {
             parser.parse("""
@@ -833,7 +824,7 @@ class SpecParserRITest {
                             "f1": []
                         }
                     }
-                    """, outErrors).orElse(null);
+                    """, (errs) -> outErrors.addAll(errs)).orElse(null);
         });
         assertThrows(ValidationError.class, () -> {
             parser.parse("""
@@ -844,7 +835,7 @@ class SpecParserRITest {
                             }
                         }
                     }
-                    """, outErrors).orElse(null);
+                    """, (errs) -> outErrors.addAll(errs)).orElse(null);
         });
         assertThrows(ValidationError.class, () -> {
             parser.parse("""
@@ -855,22 +846,22 @@ class SpecParserRITest {
                             }
                         }
                     }
-                    """, outErrors).orElse(null);
+                    """, (errs) -> outErrors.addAll(errs)).orElse(null);
         });
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray()).isEqualTo(new String[] {
+        assertThat(outErrors.stream().toArray()).isEqualTo(new String[] {
             "spec: missing start",
             "spec:types[T1]: prop 'fields' is not object",
-            "spec:spec:funcs[f1]: func definition is not object",
-            "spec:spec:spec:funcs[f1]: prop 'params' is not object",
-            "spec:spec:spec:spec:funcs[f1]: prop 'throws' is not array"
+            "spec:funcs[f1]: func definition is not object",
+            "spec:funcs[f1]: prop 'params' is not object",
+            "spec:funcs[f1]: prop 'throws' is not array"
         });
     }
 
     @Test
     void typesHydration() {
-        var outErrors = new ArrayList<ValidationError>();
+        var outErrors = new ArrayList<String>();
         var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
@@ -883,13 +874,13 @@ class SpecParserRITest {
                 "T5": "T4"
             }
         }
-        """, outErrors).orElse(null);
+        """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray()).isEqualTo(new String[] {
-            "types[T1]: custom type 'T2' must be defined before its reference",
-            "types[T3]: unknown type 'unknown'",
-            "types[T4]: custom type 'T5' must be defined before its reference"
+        assertThat(outErrors.stream().toArray()).isEqualTo(new String[] {
+            "spec:types[T1]: custom type 'T2' must be defined before its reference",
+            "spec:types[T3]: unknown type 'unknown'",
+            "spec:types[T4]: custom type 'T5' must be defined before its reference"
         });
 
         assertNull(ifaceSpec);
@@ -897,43 +888,41 @@ class SpecParserRITest {
 
     @Test
     void validationFtn3rev2_0() {
-        var outErrors = new ArrayList<ValidationError>();
+        var outErrors = new ArrayList<String>();
         var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
             "version": "1.23",
             "ftn3rev": "2.0"
         }
-        """, outErrors).orElse(null);
+        """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray())
-                .isEqualTo(new String[] {"spec: unsupported ftn3rev: '2.0'"});
+        assertThat(outErrors.stream().toArray()).isEqualTo(new String[] {"spec: unsupported ftn3rev: '2.0'"});
 
         assertNull(ifaceSpec);
     }
 
     @Test
     void validationFtn3rev1_999() {
-        var outErrors = new ArrayList<ValidationError>();
+        var outErrors = new ArrayList<String>();
         var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
             "version": "1.23",
             "ftn3rev": "1.999"
         }
-        """, outErrors).orElse(null);
+        """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray())
-                .isEqualTo(new String[] {"spec: unsupported ftn3rev: '1.999'"});
+        assertThat(outErrors.stream().toArray()).isEqualTo(new String[] {"spec: unsupported ftn3rev: '1.999'"});
 
         assertNull(ifaceSpec);
     }
 
     @Test
     void validationFailures1_0() {
-        var outErrors = new ArrayList<ValidationError>();
+        var outErrors = new ArrayList<String>();
         var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
@@ -1016,10 +1005,10 @@ class SpecParserRITest {
             },
             "requires": [ "MessageSignature", "BiDirectChannel"]
         }
-        """, outErrors).orElse(null);
+        """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray()).isEqualTo(new String[] {
+        assertThat(outErrors.stream().toArray()).isEqualTo(new String[] {
             "spec: cannot inherit spec of incompatible ftn3rev: 'com.example.import1:3.1'",
             "spec: cannot import spec of incompatible ftn3rev: 'com.example.import2:2.1'",
             "spec: cannot import spec of incompatible ftn3rev: 'com.example.import3:1.9999'",
@@ -1062,7 +1051,7 @@ class SpecParserRITest {
 
     @Test
     void validationFailures1_0_part2() {
-        var outErrors = new ArrayList<ValidationError>();
+        var outErrors = new ArrayList<String>();
         var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
@@ -1079,10 +1068,10 @@ class SpecParserRITest {
             },
             "requires": [ "BinaryData"]
         }
-        """, outErrors).orElse(null);
+        """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray()).isEqualTo(new String[] {
+        assertThat(outErrors.stream().toArray()).isEqualTo(new String[] {
             "spec: cannot inherit spec of incompatible ftn3rev: 'com.example.import1:1.999'",
             "spec: 'BinaryData' constraint requires FTN3 rev 1.9 or above"
         });
@@ -1092,7 +1081,7 @@ class SpecParserRITest {
 
     @Test
     void validationFailures1_0_part3() {
-        var outErrors = new ArrayList<ValidationError>();
+        var outErrors = new ArrayList<String>();
         var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
@@ -1107,10 +1096,10 @@ class SpecParserRITest {
                 }
             }
         }
-        """, outErrors).orElse(null);
+        """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray()).isEqualTo(new String[] {
+        assertThat(outErrors.stream().toArray()).isEqualTo(new String[] {
             "spec: 'data' type can be used only in custom type details",
             "spec: 'data' binary type requires 'BinaryData' constraint",
             "spec: 'data' type requires FTN3 rev 1.9 or above"
@@ -1121,7 +1110,7 @@ class SpecParserRITest {
 
     @Test
     void validationFailures1_1() {
-        var outErrors = new ArrayList<ValidationError>();
+        var outErrors = new ArrayList<String>();
         var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
@@ -1198,10 +1187,10 @@ class SpecParserRITest {
             },
             "requires": [ "MessageSignature", "BiDirectChannel"]
         }
-        """, outErrors).orElse(null);
+        """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray()).isEqualTo(new String[] {
+        assertThat(outErrors.stream().toArray()).isEqualTo(new String[] {
             "spec:types[T1]: 'min'/'max' is supported only for 'number' and 'integer'",
             "spec:types[T2]: 'min'/'max' is supported only for 'number' and 'integer'",
             "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
@@ -1235,7 +1224,7 @@ class SpecParserRITest {
 
     @Test
     void validationFailures1_2() {
-        var outErrors = new ArrayList<ValidationError>();
+        var outErrors = new ArrayList<String>();
         var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
@@ -1312,10 +1301,10 @@ class SpecParserRITest {
             },
             "requires": [ "MessageSignature", "BiDirectChannel"]
         }
-        """, outErrors).orElse(null);
+        """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray()).isEqualTo(new String[] {
+        assertThat(outErrors.stream().toArray()).isEqualTo(new String[] {
             "spec:types[T1]: 'min'/'max' is supported only for 'number' and 'integer'",
             "spec:types[T2]: 'min'/'max' is supported only for 'number' and 'integer'",
             "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
@@ -1348,7 +1337,7 @@ class SpecParserRITest {
 
     @Test
     void validationFailures1_3() {
-        var outErrors = new ArrayList<ValidationError>();
+        var outErrors = new ArrayList<String>();
         var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
@@ -1425,10 +1414,10 @@ class SpecParserRITest {
             },
             "requires": [ "MessageSignature", "BiDirectChannel"]
         }
-        """, outErrors).orElse(null);
+        """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray()).isEqualTo(new String[] {
+        assertThat(outErrors.stream().toArray()).isEqualTo(new String[] {
             "spec:types[T1]: 'min'/'max' is supported only for 'number' and 'integer'",
             "spec:types[T2]: 'min'/'max' is supported only for 'number' and 'integer'",
             "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
@@ -1460,7 +1449,7 @@ class SpecParserRITest {
 
     @Test
     void validationFailures1_5() {
-        var outErrors = new ArrayList<ValidationError>();
+        var outErrors = new ArrayList<String>();
         var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
@@ -1537,10 +1526,10 @@ class SpecParserRITest {
             },
             "requires": [ "MessageSignature", "BiDirectChannel"]
         }
-        """, outErrors).orElse(null);
+        """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray()).isEqualTo(new String[] {
+        assertThat(outErrors.stream().toArray()).isEqualTo(new String[] {
             "spec:types[T1]: 'min'/'max' is supported only for 'number' and 'integer'",
             "spec:types[T2]: 'min'/'max' is supported only for 'number' and 'integer'",
             "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
@@ -1571,7 +1560,7 @@ class SpecParserRITest {
 
     @Test
     void validationFailures1_6() {
-        var outErrors = new ArrayList<ValidationError>();
+        var outErrors = new ArrayList<String>();
         var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
@@ -1648,10 +1637,10 @@ class SpecParserRITest {
             },
             "requires": [ "MessageSignature", "BiDirectChannel"]
         }
-        """, outErrors).orElse(null);
+        """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray()).isEqualTo(new String[] {
+        assertThat(outErrors.stream().toArray()).isEqualTo(new String[] {
             "spec:types[T1]: 'min'/'max' is supported only for 'number' and 'integer'",
             "spec:types[T2]: 'min'/'max' is supported only for 'number' and 'integer'",
             "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
@@ -1678,7 +1667,7 @@ class SpecParserRITest {
 
     @Test
     void validationFailures1_7() {
-        var outErrors = new ArrayList<ValidationError>();
+        var outErrors = new ArrayList<String>();
         var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
@@ -1755,10 +1744,10 @@ class SpecParserRITest {
             },
             "requires": [ "MessageSignature", "BiDirectChannel"]
         }
-        """, outErrors).orElse(null);
+        """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray()).isEqualTo(new String[] {
+        assertThat(outErrors.stream().toArray()).isEqualTo(new String[] {
             "spec:types[T1]: 'min'/'max' is supported only for 'number' and 'integer'",
             "spec:types[T2]: 'min'/'max' is supported only for 'number' and 'integer'",
             "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
@@ -1784,7 +1773,7 @@ class SpecParserRITest {
 
     @Test
     void validationFailures1_8() {
-        var outErrors = new ArrayList<ValidationError>();
+        var outErrors = new ArrayList<String>();
         var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
@@ -1861,10 +1850,10 @@ class SpecParserRITest {
             },
             "requires": [ "MessageSignature", "BiDirectChannel"]
         }
-        """, outErrors).orElse(null);
+        """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray()).isEqualTo(new String[] {
+        assertThat(outErrors.stream().toArray()).isEqualTo(new String[] {
             "spec:types[T1]: 'min'/'max' is supported only for 'number' and 'integer'",
             "spec:types[T2]: 'min'/'max' is supported only for 'number' and 'integer'",
             "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
@@ -1889,7 +1878,7 @@ class SpecParserRITest {
 
     @Test
     void validationFailures1_9() {
-        var outErrors = new ArrayList<ValidationError>();
+        var outErrors = new ArrayList<String>();
         var ifaceSpec = parser.parse("""
         {
             "iface": "com.example.test",
@@ -1966,10 +1955,10 @@ class SpecParserRITest {
             },
             "requires": [ "MessageSignature", "BiDirectChannel"]
         }
-        """, outErrors).orElse(null);
+        """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray()).isEqualTo(new String[] {
+        assertThat(outErrors.stream().toArray()).isEqualTo(new String[] {
             "spec:types[T1]: 'min'/'max' is supported only for 'number' and 'integer'",
             "spec:types[T2]: 'min'/'max' is supported only for 'number' and 'integer'",
             "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",

@@ -30,7 +30,6 @@ import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.List;
 import org.futoin.api.ExtError;
-import org.futoin.api.spec.ValidationError;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
@@ -55,8 +54,8 @@ class SpecToolRITest {
         specTool.addSpecDir(
                 SpecToolRITest.class.getResource("/testrepo/README.txt").toURI());
 
-        var outErrors = new ArrayList<ValidationError>();
-        var spec = specTool.loadIface("com.example.test:0.9", outErrors);
+        var outErrors = new ArrayList<String>();
+        var spec = specTool.loadIface("com.example.test:0.9", (errs) -> outErrors.addAll(errs));
         assertThat(spec).isEmpty();
     }
 
@@ -67,10 +66,10 @@ class SpecToolRITest {
         specTool.addSpecDir(
                 SpecToolRITest.class.getResource("/testrepo/README.txt").toURI());
 
-        var outErrors = new ArrayList<ValidationError>();
+        var outErrors = new ArrayList<String>();
 
         assertThrows(IllegalStateException.class, () -> {
-            specTool.loadIface("com.example.test:0.9", outErrors);
+            specTool.loadIface("com.example.test:0.9", (errs) -> outErrors.addAll(errs));
         });
     }
 
@@ -78,10 +77,10 @@ class SpecToolRITest {
     void invalidIfaceVer() throws Throwable {
         var specTool = new SpecToolRI(true);
 
-        var outErrors = new ArrayList<ValidationError>();
+        var outErrors = new ArrayList<String>();
 
         assertThrows(IllegalStateException.class, () -> {
-            specTool.loadIface("com.example.Test:0.9", outErrors);
+            specTool.loadIface("com.example.Test:0.9", (errs) -> outErrors.addAll(errs));
         });
     }
 
@@ -93,10 +92,10 @@ class SpecToolRITest {
         specTool.setSpecDirs(
                 List.of(SpecToolRITest.class.getResource("/testrepo/README.txt").toURI()));
 
-        var outErrors = new ArrayList<ValidationError>();
-        var spec_1 = specTool.loadIface("com.example.test:1.0", outErrors);
+        var outErrors = new ArrayList<String>();
+        var spec_1 = specTool.loadIface("com.example.test:1.0", (errs) -> outErrors.addAll(errs));
         var spec_cache = specTool.instanceCache().get("com.example.test:1.0");
-        var spec_2 = specTool.loadIface("com.example.test:1.0", outErrors);
+        var spec_2 = specTool.loadIface("com.example.test:1.0", (errs) -> outErrors.addAll(errs));
 
         assertThat(spec_1).isNotEmpty();
         assertThat(spec_cache).isNotEmpty();
@@ -115,11 +114,11 @@ class SpecToolRITest {
         specTool.addSpecDir(
                 SpecToolRITest.class.getResource("/testrepo/README.txt").toURI());
 
-        var outErrors = new ArrayList<ValidationError>();
-        var spec1_0 = specTool.loadIface("com.example.test:1.0", outErrors);
-        var spec1_1 = specTool.loadIface("com.example.test:1.1", outErrors);
+        var outErrors = new ArrayList<String>();
+        var spec1_0 = specTool.loadIface("com.example.test:1.0", (errs) -> outErrors.addAll(errs));
+        var spec1_1 = specTool.loadIface("com.example.test:1.1", (errs) -> outErrors.addAll(errs));
 
-        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray()).isEmpty();
+        assertThat(outErrors.stream().toArray()).isEmpty();
 
         assertThat(spec1_0).hasValueSatisfying((spec) -> {
             assertThat(spec.iface()).isEqualTo("com.example.test");
@@ -167,11 +166,11 @@ class SpecToolRITest {
             specTool.addSpecDir(
                     URI.create(MessageFormat.format("http://localhost:{0}/testrepo/", Integer.toString(port))));
 
-            var outErrors = new ArrayList<ValidationError>();
-            var spec1_0 = specTool.loadIface("com.example.test:1.0", outErrors);
-            var spec1_1 = specTool.loadIface("com.example.test:1.1", outErrors);
+            var outErrors = new ArrayList<String>();
+            var spec1_0 = specTool.loadIface("com.example.test:1.0", (errs) -> outErrors.addAll(errs));
+            var spec1_1 = specTool.loadIface("com.example.test:1.1", (errs) -> outErrors.addAll(errs));
 
-            assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray()).isEmpty();
+            assertThat(outErrors.stream().toArray()).isEmpty();
 
             assertThat(spec1_0).hasValueSatisfying((spec) -> {
                 assertThat(spec.iface()).isEqualTo("com.example.test");
@@ -200,11 +199,11 @@ class SpecToolRITest {
         specTool.addJarProvider();
         specTool.addSpecDir(SpecToolRI.class.getResource("/testrepo/README.txt").toURI());
 
-        var outErrors = new ArrayList<ValidationError>();
-        var spec1_0 = specTool.loadIface("com.example.test:1.0", outErrors);
-        var spec1_1 = specTool.loadIface("com.example.test:1.1", outErrors);
+        var outErrors = new ArrayList<String>();
+        var spec1_0 = specTool.loadIface("com.example.test:1.0", (errs) -> outErrors.addAll(errs));
+        var spec1_1 = specTool.loadIface("com.example.test:1.1", (errs) -> outErrors.addAll(errs));
 
-        assertThat(outErrors.stream().map(v -> v.getErrorInfo()).toArray()).isEmpty();
+        assertThat(outErrors.stream().toArray()).isEmpty();
 
         assertThat(spec1_0).hasValueSatisfying((spec) -> {
             assertThat(spec.iface()).isEqualTo("com.example.test");
