@@ -77,6 +77,7 @@ public final record IfaceSpecRI(
      * @param items see IfaceSpec.Type.items()
      * @param desc see IfaceSpec.Type.desc()
      * @param variation see IfaceSpec.Type.variation()
+     * @param mergedTypes merged types for reference implementation only.
      */
     public static final record Type(
             String ifacever,
@@ -92,7 +93,8 @@ public final record IfaceSpecRI(
             Optional<Map<String, IfaceSpec.Type.Field>> fields,
             Optional<List<TransitSpec.Value>> items,
             Optional<String> desc,
-            Optional<List<IfaceSpec.Type>> variation)
+            Optional<List<IfaceSpec.Type>> variation,
+            Optional<List<IfaceSpecRI.Type>> mergedTypes)
             implements IfaceSpec.Type {
 
         /**
@@ -115,15 +117,17 @@ public final record IfaceSpecRI(
                     Optional.empty(),
                     Optional.empty(),
                     Optional.empty(),
+                    Optional.empty(),
                     Optional.empty());
         }
 
         /**
          * A helper for temporary variation type
          * @param variation A type variation
+         * @param mergedTypes merged type variation
          * @hidden
          */
-        Type(List<IfaceSpec.Type> variation) {
+        Type(List<IfaceSpec.Type> variation, List<IfaceSpecRI.Type> mergedTypes) {
             this(
                     null,
                     null,
@@ -138,7 +142,8 @@ public final record IfaceSpecRI(
                     Optional.empty(),
                     Optional.empty(),
                     Optional.empty(),
-                    Optional.of(variation));
+                    Optional.of(variation),
+                    Optional.ofNullable(mergedTypes));
         }
 
         /**
@@ -162,6 +167,7 @@ public final record IfaceSpecRI(
                     Optional.empty(),
                     Optional.empty(),
                     Optional.empty(),
+                    Optional.empty(),
                     Optional.empty());
         }
 
@@ -174,6 +180,9 @@ public final record IfaceSpecRI(
          */
         public static final record Field(int itemOrder, IfaceSpec.Type type, boolean optional, Optional<String> desc)
                 implements IfaceSpec.Type.Field {
+            /**
+             * {@inheritDoc}
+             */
             public boolean validate(TransitSpec.Value value, Consumer<List<String>> onErrors) {
                 return false;
             }

@@ -10,17 +10,91 @@
             "type": "integer",
             "min": 1,
             "max": 255
+        },
+        "CustomNum": {
+            "type": "number",
+            "min": 1.0,
+            "max": 255.0
+        },
+        "CustomString": {
+            "type": "string",
+            "minlen": 1,
+            "maxlen": 255,
+            "regex": "^abc+$"
+        },
+        "CustomData": {
+            "type": "data",
+            "minlen": 1,
+            "maxlen": 255
+        },
+        "CustomItems": {
+            "type": "set",
+            "items": [ 123, "SomeKey" ]
+        },
+        "CustomFieldMap": {
+            "type": "map",
+            "fields": {
+                "field_int": "CustomInt",
+                "field_variant": [ "CustomNum", "CustomString" ],
+                "field_items": [ "CustomItems" ],
+                "field_opt": {
+                    "type": "CustomInt",
+                    "optional": true
+                }
+            }
+        },
+        "CustomElemMap": {
+            "type": "map",
+            "elemtype": "CustomInt"
+        },
+        "CustomVarElemMap": {
+            "type": "map",
+            "elemtype": [ "CustomInt", "CustomString"]
+        },
+        "CustomArray": {
+            "type": "array",
+            "elemtype": [ "CustomInt", "CustomString"],
+            "minlen": 1,
+            "maxlen": 255
         }
     },
     "funcs": {
         "customFunc": {
             "params": {
-                "param_one": "string",
-                "param_two": "CustomInt"
+                "param_plain_str": "string",
+                "param_int": "CustomInt",
+                "param_string": "CustomString",
+                "param_data": "CustomData",
+                "param_map": "CustomFieldMap",
+                "param_elem_map": "CustomVarElemMap",
+                "param_array": "CustomArray",
+                "param_any": "any",
+                "param_new_items": {
+                    "type": "CustomItems",
+                    "default": null
+                }
             },
             "results": {
-                "result_one": "CustomInt"
+                "result_plain_str": "string",
+                "result_int": "CustomInt",
+                "result_string": "CustomString",
+                "result_data": "CustomData",
+                "result_map": "CustomFieldMap",
+                "result_array": "CustomArray",
+                "result_elem_map": "CustomVarElemMap",
+                "result_new_items": "CustomItems"
             }
+        },
+        "customResult": {
+            "results": "CustomInt"
+        },
+        "customAttr": {
+            "maxreqsize": "1K",
+            "maxrspsize": "1K",
+            "rawupload": true,
+            "rawresult": true,
+            "seclvl": "BaseLevel"
         }
-    }
+    },
+    "requires": [ "BinaryData" ]
 }

@@ -127,6 +127,15 @@ public final class SpecToolRI implements SpecTool {
             .build();
 
     /**
+     * Package utility access
+     * @return jackson factory
+     * @hidden
+     */
+    JsonFactory jsonFactory() {
+        return jsonFactory_;
+    }
+
+    /**
      * Default c-tor for common shared global cache
      */
     public SpecToolRI() {

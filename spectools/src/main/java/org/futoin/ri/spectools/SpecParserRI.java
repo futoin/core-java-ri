@@ -17,7 +17,9 @@
 
 package org.futoin.ri.spectools;
 
+import java.math.BigDecimal;
 import java.text.MessageFormat;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -53,7 +55,7 @@ public final class SpecParserRI implements SpecParser {
     private List<String> outErrors;
 
     /** error context */
-    private final List<String> context = new ArrayList<>();
+    private final ArrayDeque<String> context = new ArrayDeque<>();
 
     // ---
     /** iface name regex */
@@ -173,6 +175,7 @@ public final class SpecParserRI implements SpecParser {
                     case "imports":
                         if (checkToken(JsonToken.START_ARRAY, "''{0}'' is not array", section)) {
                             imports = new ArrayList<>();
+                            var failedLoad = false;
                             for (token = parser.nextToken(); token != JsonToken.END_ARRAY; token = parser.nextToken()) {
                                 var importStr = parseStringItem(section);
 
@@ -181,13 +184,14 @@ public final class SpecParserRI implements SpecParser {
 
                                     if (importFace == null) {
                                         addError("Failed to load spec import:''{0}''", importStr);
+                                        failedLoad = true;
                                     } else {
                                         imports.add(importFace);
                                     }
                                 }
                             }
 
-                            if (imports.isEmpty()) {
+                            if (imports.isEmpty() && !failedLoad) {
                                 addError("prop ''{0}'' is empty", section);
                             }
                         } else {
@@ -480,7 +484,7 @@ public final class SpecParserRI implements SpecParser {
                 return null;
             }
 
-            return new IfaceSpecRI.Type(variation);
+            return new IfaceSpecRI.Type(variation, null);
         }
 
         parser.skipChildren();
@@ -678,7 +682,8 @@ public final class SpecParserRI implements SpecParser {
                             Optional.ofNullable(fields),
                             Optional.ofNullable(items),
                             Optional.ofNullable(desc),
-                            Optional.ofNullable(variation)));
+                            Optional.ofNullable(variation),
+                            Optional.empty()));
         }
 
         if (types.isEmpty()) {
@@ -945,14 +950,14 @@ public final class SpecParserRI implements SpecParser {
      * @param part context short description
      */
     private void pushContext(String part) {
-        context.add(part);
+        context.addLast(part);
     }
 
     /**
      * Pop error context.
      */
     private void popContext() {
-        context.remove(context.size() - 1);
+        context.removeLast();
     }
 
     /**
@@ -1037,7 +1042,8 @@ public final class SpecParserRI implements SpecParser {
         if (variationOpt.isPresent()) {
             var variation = variationOpt.get();
             variation = hydrateVariation(spec, variation);
-            return new IfaceSpecRI.Type(variation);
+            var mergedTypes = buildBaseTypeVariants(new IfaceSpecRI.Type(variation, null));
+            return new IfaceSpecRI.Type(variation, mergedTypes);
         }
 
         // Unreachable code
@@ -1098,6 +1104,25 @@ public final class SpecParserRI implements SpecParser {
                 items = Optional.of(Collections.unmodifiableList(items.get()));
             }
 
+            // Synth types
+            // ---
+            var mergedTypes = buildBaseTypeVariants(new IfaceSpecRI.Type(
+                    spec.ifacever(),
+                    typeName,
+                    typeDef.itemOrder(),
+                    baseType,
+                    typeDef.min(),
+                    typeDef.max(),
+                    typeDef.minlen(),
+                    typeDef.maxlen(),
+                    typeDef.regex(),
+                    elemtype,
+                    fields,
+                    items,
+                    typeDef.desc(),
+                    variation,
+                    Optional.empty()));
+
             popContext();
 
             // In-place replacement
@@ -1117,7 +1142,8 @@ public final class SpecParserRI implements SpecParser {
                             fields,
                             items,
                             typeDef.desc(),
-                            variation));
+                            variation,
+                            Optional.of(mergedTypes)));
         });
     }
 
@@ -1268,7 +1294,7 @@ public final class SpecParserRI implements SpecParser {
         final int ftn3major = ftn3rev.major();
         final int ftn3minor = ftn3rev.minor();
 
-        if (ftn3major != 1 || ftn3minor > 9) {
+        if (ftn3major != 1 || ftn3minor > 10) {
             addError("unsupported ftn3rev: ''{0}''", ftn3rev.text());
             return false;
         }
@@ -1281,6 +1307,7 @@ public final class SpecParserRI implements SpecParser {
             boolean have_type_variations = false;
             boolean have_string_minmaxlen = false;
             boolean have_map_elemtype = false;
+            boolean have_map_minmaxlen = false;
             boolean have_seclvl = false;
             boolean have_heavy = false;
         };
@@ -1291,7 +1318,8 @@ public final class SpecParserRI implements SpecParser {
                 case IfaceSpec.TYPE_data:
                 case IfaceSpec.TYPE_set:
                 case IfaceSpec.TYPE_enum:
-                case IfaceSpec.TYPE_map:
+                    // 'map' without constraints is a historically valid type for FTN3 v1.*
+                    // case IfaceSpec.TYPE_map:
                     addError("''{0}'' type can be used only in custom type details", typeName);
                     break;
                 default:
@@ -1316,6 +1344,8 @@ public final class SpecParserRI implements SpecParser {
 
             // Assume all dependencies are pre-validated
             // validate(inh, outErrors);
+
+            checkCompat(spec, inh, true);
         });
         spec.imports().ifPresent(imports -> {
             imports.forEach(imp -> {
@@ -1327,14 +1357,28 @@ public final class SpecParserRI implements SpecParser {
 
                 // Assume all dependencies are pre-validated
                 // validate(imp, outErrors);
+
+                checkCompat(spec, imp, true);
             });
         });
         spec.types().ifPresent(types -> {
             types.forEach((typeName, typeDef) -> {
                 pushContext(MessageFormat.format("types[{0}]", typeName));
-                typeDef.type().ifPresent(bt -> {
+
+                IfaceSpec.Type mergedTypeDef = null;
+
+                if (typeDef.type().isPresent()) {
+                    var bt = typeDef.type().get();
                     type_names.add(bt.itemName());
-                });
+
+                    var variationBases = buildBaseTypeVariants(typeDef);
+
+                    // Constraints are not allowed on variations.
+                    if (variationBases.size() == 1) {
+                        mergedTypeDef = variationBases.get(0);
+                    }
+                }
+
                 typeDef.variation().ifPresent(v -> {
                     state.have_type_variations = true;
                     v.forEach(bt -> {
@@ -1351,15 +1395,24 @@ public final class SpecParserRI implements SpecParser {
                 });
 
                 String base_type = null;
-                for (var t = typeDef.type(); t.isPresent(); t = t.get().type()) {
-                    // Variation is not supported for type inheritance
-                    base_type = t.get().itemName();
-                }
-                if (base_type == null) {
-                    base_type = new String();
+
+                if (mergedTypeDef != null) {
+                    base_type = mergedTypeDef.itemName();
+                } else {
+                    // For checking of invalid constraints
+                    mergedTypeDef = typeDef;
                 }
 
-                if (typeDef.min().isPresent() || typeDef.max().isPresent()) {
+                var min = mergedTypeDef.min().orElse(null);
+                var max = mergedTypeDef.max().orElse(null);
+
+                if (min != null || max != null) {
+                    if (base_type == null) {
+                        addError("type constraints are not allowed on type variation");
+                        popContext();
+                        return;
+                    }
+
                     switch (base_type) {
                         case IfaceSpec.TYPE_integer:
                         case IfaceSpec.TYPE_number:
@@ -1367,9 +1420,22 @@ public final class SpecParserRI implements SpecParser {
                         default:
                             addError("''min''/''max'' is supported only for ''number'' and ''integer''");
                     }
+
+                    if (min != null && max != null && compareNumbers(min, max) > 0) {
+                        addError("''min'' must not be greater than ''max''");
+                    }
                 }
 
-                if (typeDef.minlen().isPresent() || typeDef.maxlen().isPresent()) {
+                var minlen = mergedTypeDef.minlen().orElse(null);
+                var maxlen = mergedTypeDef.maxlen().orElse(null);
+
+                if (minlen != null || maxlen != null) {
+                    if (base_type == null) {
+                        addError("type constraints are not allowed on type variation");
+                        popContext();
+                        return;
+                    }
+
                     switch (base_type) {
                         case IfaceSpec.TYPE_array:
                         case IfaceSpec.TYPE_data:
@@ -1377,20 +1443,58 @@ public final class SpecParserRI implements SpecParser {
                         case IfaceSpec.TYPE_string:
                             state.have_string_minmaxlen = true;
                             break;
+                        case IfaceSpec.TYPE_map:
+                            state.have_map_minmaxlen = true;
+                            break;
                         default:
-                            addError("''minlen''/''maxlen'' is supported only for ''string'', ''array'' and ''data''");
+                            addError(
+                                    "''minlen''/''maxlen'' is supported only for ''string'', ''array'', ''data'' and ''map''");
+                    }
+
+                    if (minlen != null && maxlen != null && minlen.compareTo(maxlen) > 0) {
+                        addError("''minlen'' must not be greater than ''maxlen''");
+                    }
+
+                    if (minlen != null && minlen.compareTo(0) < 0) {
+                        addError("''minlen'' cannot be less than 0");
+                    }
+
+                    if (maxlen != null && maxlen.compareTo(0) < 0) {
+                        addError("''maxlen'' cannot be less than 0");
                     }
                 }
 
-                if (typeDef.regex().isPresent() && !IfaceSpec.TYPE_string.equals(base_type)) {
-                    addError("''regex'' is supported only for ''string''");
+                if (mergedTypeDef.regex().isPresent()) {
+                    if (base_type == null) {
+                        addError("type constraints are not allowed on type variation");
+                        popContext();
+                        return;
+                    }
+
+                    if (!IfaceSpec.TYPE_string.equals(base_type)) {
+                        addError("''regex'' is supported only for ''string''");
+                    }
                 }
 
-                if (typeDef.fields().isPresent() && !IfaceSpec.TYPE_map.equals(base_type)) {
-                    addError("''fields'' is supported only for ''map''");
+                if (mergedTypeDef.fields().isPresent()) {
+                    if (base_type == null) {
+                        addError("type constraints are not allowed on type variation");
+                        popContext();
+                        return;
+                    }
+
+                    if (!IfaceSpec.TYPE_map.equals(base_type)) {
+                        addError("''fields'' is supported only for ''map''");
+                    }
                 }
 
-                if (typeDef.elemtype().isPresent()) {
+                if (mergedTypeDef.elemtype().isPresent()) {
+                    if (base_type == null) {
+                        addError("type constraints are not allowed on type variation");
+                        popContext();
+                        return;
+                    }
+
                     switch (base_type) {
                         case IfaceSpec.TYPE_map:
                             state.have_map_elemtype = true;
@@ -1402,7 +1506,13 @@ public final class SpecParserRI implements SpecParser {
                     }
                 }
 
-                if (typeDef.items().isPresent()) {
+                if (mergedTypeDef.items().isPresent()) {
+                    if (base_type == null) {
+                        addError("type constraints are not allowed on type variation");
+                        popContext();
+                        return;
+                    }
+
                     switch (base_type) {
                         case IfaceSpec.TYPE_enum:
                         case IfaceSpec.TYPE_set:
@@ -1412,16 +1522,37 @@ public final class SpecParserRI implements SpecParser {
                     }
                 }
 
+                if (base_type == null) {
+                    popContext();
+                    return;
+                }
+
                 switch (base_type) {
                     case IfaceSpec.TYPE_enum:
                     case IfaceSpec.TYPE_set:
-                        if (!typeDef.items().isPresent()) {
+                        if (!mergedTypeDef.items().isPresent()) {
                             addError("''enum'' and ''set'' require ''items''");
                         }
                         break;
                     case IfaceSpec.TYPE_map:
+                        /*
+                        Map is historically a free any-like type by default.
+                        At least for FTN3 v1.*, it should remain this way.
+
                         if (!typeDef.fields().isPresent() && !typeDef.elemtype().isPresent()) {
                             addError("''map'' requires ''fields'' or ''elemtype''");
+                        }
+                        */
+                        if (mergedTypeDef.fields().isPresent()) {
+                            if (mergedTypeDef.elemtype().isPresent()) {
+                                addError("''map'' constraint ''fields'' cannot be used with ''elemtype''");
+                            }
+                            if (mergedTypeDef.minlen().isPresent()) {
+                                addError("''map'' constraint ''fields'' cannot be used with ''minlen''");
+                            }
+                            if (mergedTypeDef.maxlen().isPresent()) {
+                                addError("''map'' constraint ''fields'' cannot be used with ''maxlen''");
+                            }
                         }
                         break;
                     default:
@@ -1432,6 +1563,8 @@ public final class SpecParserRI implements SpecParser {
         });
         spec.funcs().ifPresent(funcs -> {
             funcs.forEach((funcName, funcDef) -> {
+                pushContext(MessageFormat.format("funcs[{0}]", funcName));
+
                 if (funcDef.maxreqsize().isPresent() || funcDef.maxrspsize().isPresent()) {
                     state.have_maxreqrspsize = true;
                 }
@@ -1456,6 +1589,8 @@ public final class SpecParserRI implements SpecParser {
                 if (funcDef.heavy()) {
                     state.have_heavy = true;
                 }
+
+                popContext();
             });
         });
 
@@ -1470,6 +1605,10 @@ public final class SpecParserRI implements SpecParser {
             // type variations support in detailed "fields", "elemtype", "params", and "results"
             // definitions.
             // NOTE: skip validation, it is not reflected in object tree properly
+
+            if (state.have_map_minmaxlen) {
+                addError("''minlen''/''maxlen'' for ''map'' type requires FTN3 rev 1.10 or above");
+            }
         }
 
         if (ftn3minor < 9) {
@@ -1512,7 +1651,7 @@ public final class SpecParserRI implements SpecParser {
 
         if (ftn3minor < 5) {
             if (state.have_string_minmaxlen) {
-                addError("''minlen''/''maxlen'' for string type requires FTN3 rev 1.5 or above");
+                addError("''minlen''/''maxlen'' for ''string''' type requires FTN3 rev 1.5 or above");
             }
         }
 
@@ -1557,9 +1696,635 @@ public final class SpecParserRI implements SpecParser {
     }
 
     /**
+     * Compare Number types
+     * @param a left
+     * @param b right
+     * @return standard compareTo() convention
+     */
+    int compareNumbers(Number a, Number b) {
+        // There are more advanced techniques handling NaN and Infinity of floating
+        // point types, but this is out of scope of the spec.
+        // Another custom type without corresponding constraints should be used
+        // to override such instead.
+        return (new BigDecimal(a.toString())).compareTo(new BigDecimal(b.toString()));
+    }
+
+    /**
+     * Check compatibility of derived spec against its base.
+     * The same rules apply for inheritance and for minor version increment.
+     * See FTN3 v1.10 section 2.3.1. Derived and Base interface compatibility rules
+     *
+     * @param derived the spec to check.
+     * @param base the base spec.
+     * @param partial do partial for inherit/import or full for previous version.
+     * @return true if compatible
+     */
+    private boolean checkCompat(IfaceSpec derived, IfaceSpec base, boolean partial) {
+        pushContext(MessageFormat.format("compat[{0}]", base.ifacever()));
+
+        if (partial) {
+            derived.funcs().ifPresent(funcs -> checkFuncsCompat(funcs, base));
+        } else {
+            var allFuncs = new LinkedHashMap<String, IfaceSpec.Func>();
+            var missingFuncs = new HashSet<String>();
+
+            base.<Object>traverse((s) -> {
+                s.funcs().ifPresent((funcs) -> {
+                    missingFuncs.addAll(funcs.keySet());
+                });
+                return null;
+            });
+            derived.<Object>traverse((s) -> {
+                s.funcs().ifPresent((funcs) -> {
+                    missingFuncs.removeAll(funcs.keySet());
+                    funcs.forEach(allFuncs::putIfAbsent);
+                });
+                return null;
+            });
+
+            missingFuncs.forEach(funcName -> addError("missing derived func: ''{0}''", funcName));
+            checkFuncsCompat(allFuncs, base);
+        }
+
+        base.requires().ifPresent(baseConstraints -> {
+            var requiredConstraints = new HashSet<String>(baseConstraints);
+            derived.requires().ifPresent(constraints -> {
+                requiredConstraints.removeAll(constraints);
+            });
+            requiredConstraints.forEach((constraint) -> {
+                addError("missing base ''requires'' in derived: ''{0}''", constraint);
+            });
+        });
+
+        popContext();
+
+        return outErrors.isEmpty();
+    }
+
+    /**
+     * Check the derived type is compatible with the base type.
+     * The check can be done in reverse for result types
+     *
+     * @param derived derived type.
+     * @param base base type.
+     * @param inResult if it is the result type check.
+     * @return true if compatible types
+     */
+    private boolean checkTypeCompat(IfaceSpec.Type derived, IfaceSpec.Type base, boolean inResult) {
+        if (derived == base) {
+            return true;
+        }
+
+        var baseTypeVariants = buildBaseTypeVariants(base);
+        var derivedTypeVariants = buildBaseTypeVariants(derived);
+        var localErrors = new ArrayList<String>();
+
+        next_type:
+        for (var baseType : baseTypeVariants) {
+            var bakErrors = outErrors;
+
+            try {
+                localErrors.clear();
+                outErrors = localErrors;
+
+                for (var derivedType : derivedTypeVariants) {
+                    var baseBuiltinType = baseType.itemName();
+                    var derivedBuiltinType = derivedType.itemName();
+
+                    if (!inResult && derivedBuiltinType.equals(IfaceSpec.TYPE_any)) {
+                        // Compatible
+                        localErrors.clear();
+                        continue next_type;
+                    }
+
+                    if (!baseBuiltinType.equals(derivedBuiltinType)) {
+                        // Try next variant
+                        continue;
+                    }
+
+                    var check_minmax = false;
+                    var check_minmaxlen = false;
+                    var check_regex = false;
+                    var check_fields = false;
+                    var check_items = false;
+                    var check_elemtype = false;
+
+                    switch (baseBuiltinType) {
+                        case IfaceSpec.TYPE_array:
+                            check_elemtype = true;
+                            check_minmaxlen = true;
+                            break;
+                        case IfaceSpec.TYPE_data:
+                            check_minmaxlen = true;
+                            break;
+                        case IfaceSpec.TYPE_map:
+                            check_fields = true;
+                            check_elemtype = true;
+                            check_minmaxlen = true;
+                            break;
+                        case IfaceSpec.TYPE_integer:
+                        case IfaceSpec.TYPE_number:
+                            check_minmax = true;
+                            break;
+                        case IfaceSpec.TYPE_enum:
+                        case IfaceSpec.TYPE_set:
+                            check_items = true;
+                            break;
+                        case IfaceSpec.TYPE_string:
+                            check_minmaxlen = true;
+                            check_regex = true;
+                            break;
+                        case IfaceSpec.TYPE_any:
+                            break;
+                        default:
+                            addError("unsupported builtin type ''{0}''", baseBuiltinType);
+                            assert (false);
+                    }
+
+                    var check_failed = false;
+                    var typeRef = inResult ? "original" : "derived";
+
+                    if (check_minmax) {
+                        var baseMin = baseType.min().orElse(null);
+                        var baseMax = baseType.max().orElse(null);
+                        var derivedMin = derivedType.min().orElse(null);
+                        var derivedMax = derivedType.max().orElse(null);
+
+                        if (baseMin == null && derivedMin == null) {
+                            // pass
+                        } else if (baseMin != null && derivedMin == null) {
+                            // pass
+                        } else if (baseMin == null && derivedMin != null) {
+                            addError("{0} type has ''min'' constraint", typeRef);
+                            check_failed = true;
+                        } else if (compareNumbers(baseMin, derivedMin) < 0) {
+                            addError("{0} type has more restrictive ''min''", typeRef);
+                            check_failed = true;
+                        }
+
+                        if (baseMax == null && derivedMax == null) {
+                            // pass
+                        } else if (baseMax != null && derivedMax == null) {
+                            // pass
+                        } else if (baseMax == null && derivedMax != null) {
+                            addError("{0} type has ''max'' constraint", typeRef);
+                            check_failed = true;
+                        } else if (compareNumbers(baseMax, derivedMax) > 0) {
+                            addError("{0} type has more restrictive ''max''", typeRef);
+                            check_failed = true;
+                        }
+                    }
+
+                    if (check_minmaxlen) {
+                        var baseMinLen = baseType.minlen().orElse(null);
+                        var baseMaxLen = baseType.maxlen().orElse(null);
+                        var derivedMinLen = derivedType.minlen().orElse(null);
+                        var derivedMaxLen = derivedType.maxlen().orElse(null);
+
+                        if (baseMinLen == null && derivedMinLen == null) {
+                            // pass
+                        } else if (baseMinLen != null && derivedMinLen == null) {
+                            // pass
+                        } else if (baseMinLen == null && derivedMinLen != null) {
+                            addError("{0} type has ''minlen'' constraint", typeRef);
+                            check_failed = true;
+                        } else if (baseMinLen.compareTo(derivedMinLen) < 0) {
+                            addError("{0} type has more restrictive ''minlen''", typeRef);
+                            check_failed = true;
+                        }
+
+                        if (baseMaxLen == null && derivedMaxLen == null) {
+                            // pass
+                        } else if (baseMaxLen != null && derivedMaxLen == null) {
+                            // pass
+                        } else if (baseMaxLen == null && derivedMaxLen != null) {
+                            addError("{0} type has ''maxlen'' constraint", typeRef);
+                            check_failed = true;
+                        } else if (baseMaxLen.compareTo(derivedMaxLen) > 0) {
+                            addError("{0} type has more restrictive ''maxlen''", typeRef);
+                            check_failed = true;
+                        }
+                    }
+
+                    if (check_regex) {
+                        var baseRegex = baseType.regex().orElse(null);
+                        var derivedRegex = derivedType.regex().orElse(null);
+
+                        if (baseRegex == null && derivedRegex != null) {
+                            addError("{0} type has ''regex'' constraint", typeRef);
+                            check_failed = true;
+                        } else {
+                            // no viable way to check regex compatibility
+                        }
+                    }
+
+                    if (check_fields) {
+                        var baseFields = baseType.fields().orElse(null);
+                        var derivedTypeFields = derivedType.fields().orElse(null);
+
+                        if (baseFields == null && derivedTypeFields == null) {
+                            // pass
+                        } else if (baseFields != null && derivedTypeFields == null) {
+                            // pass
+                        } else if (baseFields == null && derivedTypeFields != null) {
+                            addError("{0} type has ''fields'' constraint", typeRef);
+                            check_failed = true;
+                        } else {
+                            var newFields = new HashSet<String>(derivedTypeFields.keySet());
+
+                            for (var entry : baseFields.entrySet()) {
+                                var fieldName = entry.getKey();
+                                var baseFieldDef = entry.getValue();
+
+                                newFields.remove(fieldName);
+
+                                var derivedFieldDef = derivedTypeFields.get(fieldName);
+
+                                if (derivedFieldDef != null) {
+                                    if (!inResult && baseFieldDef.optional() && !derivedFieldDef.optional()) {
+                                        addError("{0} type ''{1}'' field must be also optional", typeRef, fieldName);
+                                        check_failed = true;
+                                    }
+
+                                    if (derivedFieldDef.itemOrder() != baseFieldDef.itemOrder()) {
+                                        addError(
+                                                "field order mismatch: ''{0}'' ! ''{1}''",
+                                                derivedFieldDef.itemOrder(), baseFieldDef.itemOrder());
+                                        check_failed = true;
+                                    }
+
+                                    if (!checkTypeCompat(derivedFieldDef.type(), baseFieldDef.type(), inResult)) {
+                                        check_failed = true;
+                                    }
+                                } else if (!inResult) {
+                                    addError("{0} type is missing ''{1}'' field", typeRef, fieldName);
+                                    check_failed = true;
+                                }
+                                // else pass
+
+                            }
+
+                            for (var fieldName : newFields) {
+                                if (!inResult
+                                        && !derivedTypeFields.get(fieldName).optional()) {
+                                    addError("{0} type ''{1}'' field must be optional", typeRef, fieldName);
+                                    check_failed = true;
+                                }
+                            }
+                        }
+                    }
+
+                    if (check_items) {
+                        var baseItems = baseType.items().orElse(null);
+                        var derivedItems = derivedType.items().orElse(null);
+
+                        if (baseItems == null && derivedItems == null) {
+                            // pass
+                        } else if (baseItems != null && derivedItems == null) {
+                            // pass
+                        } else if (baseItems == null && derivedItems != null) {
+                            // this is unreachable due to invalida base spec under normal conditions
+                            addError("{0} type has ''items'' constraint", typeRef);
+                            check_failed = true;
+                        } else {
+                            var missingItems = new HashSet<TransitSpec.Value>();
+                            missingItems.addAll(baseItems);
+                            missingItems.removeAll(derivedItems);
+
+                            if (!missingItems.isEmpty()) {
+                                missingItems.forEach(
+                                        item -> addError("{0} type is missing `items` entry: ''{1}''", typeRef, item));
+                                check_failed = true;
+                            } else if (!baseItems.equals(derivedItems.subList(0, baseItems.size()))) {
+                                addError("{0} interface has different order of ''items''", typeRef);
+                                check_failed = true;
+                            }
+                        }
+                    }
+
+                    if (check_elemtype) {
+                        var baseElem = baseType.elemtype().orElse(null);
+                        var derivedElem = derivedType.elemtype().orElse(null);
+
+                        if (baseElem == null && derivedElem == null) {
+                            // pass
+                        } else if (baseElem != null && derivedElem == null) {
+                            // pass - permissive
+                        } else if (baseElem == null && derivedElem != null) {
+                            if (!derivedElem.equals(IfaceSpec.TYPE_any)) {
+                                addError("{0} type has restrictive ''elemtype''", typeRef);
+                                check_failed = true;
+                            }
+                        } else if (!checkTypeCompat(derivedElem, baseElem, inResult)) {
+                            check_failed = true;
+                        }
+                    }
+
+                    if (!check_failed) {
+                        // Compatible
+                        localErrors.clear();
+                        continue next_type;
+                    }
+                }
+            } finally {
+                bakErrors.addAll(outErrors);
+                outErrors = bakErrors;
+            }
+
+            addError("not compatible base type");
+            // addError("not compatible base type: ''{0}''", baseType);
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Walk deep into the type and build separate variants based on type
+     * variations, if any.
+     * @param type root of a possible custom type tree
+     * @return list of all type variants
+     */
+    private List<IfaceSpecRI.Type> buildBaseTypeVariants(IfaceSpec.Type type) {
+        if (type instanceof IfaceSpecRI.Type typeRI && typeRI.mergedTypes().isPresent()) {
+            return typeRI.mergedTypes().get();
+        }
+
+        var res = new ArrayList<IfaceSpecRI.Type>();
+
+        var state = new Object() {
+            ArrayDeque<IfaceSpec.Type> chain = new ArrayDeque<>();
+
+            void walk(IfaceSpec.Type currType) {
+                chain.addLast(currType);
+
+                var parentType = currType.type();
+
+                if (parentType.isPresent()) {
+                    walk(parentType.get());
+                    chain.removeLast();
+                    return;
+                }
+
+                var parentVariation = currType.variation();
+
+                if (parentVariation.isPresent()) {
+                    parentVariation.get().forEach(this::walk);
+                    chain.removeLast();
+                    return;
+                }
+
+                Number min = null;
+                Number max = null;
+                Integer minlen = null;
+                Integer maxlen = null;
+                String regex = null;
+                Map<String, IfaceSpec.Type.Field> fields = null;
+                IfaceSpec.Type elemtype = null;
+                List<TransitSpec.Value> items = null;
+
+                // Type compatibility is based on the synthetic result,
+                // meaning that derived type can override attributes completely.
+                //
+                // Therefore, nested type variation in enumtype and fields types
+                // do not generate a type alternative at this point.
+                // ---
+                for (var t : chain) {
+                    if (min == null && t.min().isPresent()) {
+                        min = t.min().get();
+                    }
+                    if (max == null && t.max().isPresent()) {
+                        max = t.max().get();
+                    }
+                    if (minlen == null && t.minlen().isPresent()) {
+                        minlen = t.minlen().get();
+                    }
+                    if (maxlen == null && t.maxlen().isPresent()) {
+                        maxlen = t.maxlen().get();
+                    }
+                    if (regex == null && t.regex().isPresent()) {
+                        regex = t.regex().get();
+                    }
+                    if (elemtype == null && t.elemtype().isPresent()) {
+                        elemtype = t.elemtype().get();
+                    }
+                    if (fields == null && t.fields().isPresent()) {
+                        fields = t.fields().get();
+                    }
+                    if (items == null && t.items().isPresent()) {
+                        items = t.items().get();
+                    }
+                }
+
+                // ---
+                res.add(new IfaceSpecRI.Type(
+                        null,
+                        currType.itemName(),
+                        -1,
+                        Optional.empty(),
+                        Optional.ofNullable(min),
+                        Optional.ofNullable(max),
+                        Optional.ofNullable(minlen),
+                        Optional.ofNullable(maxlen),
+                        Optional.ofNullable(regex),
+                        Optional.ofNullable(elemtype),
+                        Optional.ofNullable(fields),
+                        Optional.ofNullable(items),
+                        Optional.empty(),
+                        Optional.empty(),
+                        Optional.empty()));
+                chain.removeLast();
+            }
+        };
+
+        state.walk(type);
+        return Collections.unmodifiableList(res);
+    }
+
+    /**
+     * Check compatibility of derived spec against its base.
+     *
+     * @param funcs the funcs of the derived spec.
+     * @param base the base spec.
+     */
+    private void checkFuncsCompat(Map<String, IfaceSpec.Func> funcs, IfaceSpec base) {
+        funcs.forEach((funcName, funcDef) -> {
+            var baseFunc = base.lookupFunc(funcName).orElse(null);
+
+            if (baseFunc == null) {
+                return;
+            }
+
+            pushContext(MessageFormat.format("funcs[{0}]", funcName));
+
+            baseFunc.params().ifPresent((baseParams) -> {
+                var params = funcDef.params().orElse(null);
+
+                if (params == null) {
+                    addError("''params'' is missing in the derived specs");
+                    return;
+                }
+
+                baseParams.forEach((paramName, baseParamDef) -> {
+                    pushContext(MessageFormat.format("params[{0}]", paramName));
+
+                    var paramDef = params.get(paramName);
+
+                    if (paramDef == null) {
+                        addError("missing derived parameter");
+                    } else {
+                        if (paramDef.itemOrder() != baseParamDef.itemOrder()) {
+                            addError(
+                                    "item order mismatch: ''{0}'' != ''{1}''",
+                                    paramDef.itemOrder(), baseParamDef.itemOrder());
+                        }
+
+                        baseParamDef.defaultValue().ifPresent((baseDefValue) -> {
+                            if (!paramDef.defaultValue().isPresent()) {
+                                addError("param ust have default value");
+                            }
+
+                            // the default value itself is not to be compared!
+                        });
+
+                        checkTypeCompat(paramDef.type(), baseParamDef.type(), false);
+                    }
+
+                    popContext();
+                });
+            });
+            funcDef.params().ifPresent((params) -> {
+                var newParams = new HashSet<String>(params.keySet());
+                baseFunc.params().ifPresent((baseParams) -> {
+                    newParams.removeAll(baseParams.keySet());
+                });
+
+                newParams.forEach(paramName -> {
+                    if (!params.get(paramName).defaultValue().isPresent()) {
+                        addError("param ''{0}'' must have default value", paramName);
+                    }
+                });
+            });
+
+            baseFunc.results().ifPresent((baseResults) -> {
+                var results = funcDef.results().orElse(null);
+
+                if (results == null) {
+                    addError("''results'' variables are missing in the derived specs");
+                    return;
+                }
+
+                baseResults.forEach((resultName, baseResultDef) -> {
+                    pushContext(MessageFormat.format("results[{0}]", resultName));
+
+                    var resultDef = results.get(resultName);
+
+                    if (resultDef == null) {
+                        addError("missing derived result variable");
+                    } else {
+                        if (resultDef.itemOrder() != baseResultDef.itemOrder()) {
+                            addError(
+                                    "item order mismatch: ''{0}'' != ''{1}''",
+                                    resultDef.itemOrder(), baseResultDef.itemOrder());
+                        }
+
+                        // Reverse order check!
+                        checkTypeCompat(baseResultDef.type(), resultDef.type(), true);
+                    }
+
+                    popContext();
+                });
+            });
+
+            baseFunc.result().ifPresent((baseResultDef) -> {
+                var resultDef = funcDef.result().orElse(null);
+
+                if (resultDef == null) {
+                    addError("''results'' value is missing in the derived specs");
+                } else {
+                    pushContext("results");
+
+                    // Reverse order check!
+                    checkTypeCompat(baseResultDef.type(), resultDef.type(), true);
+
+                    popContext();
+                }
+            });
+
+            baseFunc.maxreqsize().ifPresent((baseMaxreqsize) -> {
+                var maxreqsize = funcDef.maxreqsize();
+
+                if (!maxreqsize.isPresent()) {
+                    addError("''maxreqsize'' is missing in derived");
+                } else if (baseMaxreqsize > maxreqsize.get()) {
+                    addError("''maxreqsize'' is smaller in derived");
+                }
+            });
+            // else allow introduction of 'maxreqsize'
+
+            baseFunc.maxrspsize().ifPresent((baseMaxrspsize) -> {
+                var maxrspsize = funcDef.maxrspsize();
+
+                if (!maxrspsize.isPresent()) {
+                    addError("''maxrspsize'' is missing in derived");
+                } else if (baseMaxrspsize < maxrspsize.get()) {
+                    addError("''maxrspsize'' is larger in derived");
+                }
+            });
+            // else allow introduction of 'maxrspsize'
+
+            if (baseFunc.rawupload() != funcDef.rawupload()) {
+                addError("''rawupload'' mismatch");
+            }
+
+            if (baseFunc.rawresult() != funcDef.rawresult()) {
+                addError("''rawresult'' mismatch");
+            }
+
+            baseFunc.seclvl().ifPresent((baseSeclvl) -> {
+                var seclvl = funcDef.seclvl();
+
+                if (!seclvl.isPresent()) {
+                    addError("''seclvl'' is missing in derived");
+                } else if (!baseSeclvl.equals(seclvl.get())) {
+                    addError("''seclvl'' mismatch in derived: ''{0}'' != ''{1}''", baseSeclvl, seclvl.get());
+                }
+            });
+
+            popContext();
+        });
+    }
+
+    /**
      * {@inheritDoc}
      */
     public boolean checkBackwardCompat(IfaceSpec spec, Consumer<List<String>> onErrors) {
-        return false;
+        reset();
+
+        try {
+            var version = spec.version();
+            var minor = version.minor();
+
+            if (minor == 0) {
+                return true;
+            }
+
+            var prevIfaceVer = MessageFormat.format(
+                    "{0}:{1}.{2}", spec.iface(), Integer.toString(version.major()), Integer.toString(minor - 1));
+            var prevSpec = loadDependency(prevIfaceVer);
+
+            if (prevSpec == null) {
+                addError("Failed to load the previous minor spec: ''{0}''", prevIfaceVer);
+                return false;
+            }
+
+            return checkCompat(spec, prevSpec, false);
+        } finally {
+            if ((onErrors != null) && !outErrors.isEmpty()) {
+                onErrors.accept(outErrors);
+            }
+
+            outErrors = null;
+        }
     }
 }

@@ -672,7 +672,7 @@ class SpecParserRITest {
         """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().toArray()).isEqualTo(new String[] {
+        assertThat(outErrors.stream().toArray()).usingRecursiveComparison().isEqualTo(new String[] {
             "spec:funcs[f1]: prop 'maxreqsize' is not string",
             "spec:funcs[f2]: prop 'maxrspsize' has invalid format",
             "spec:funcs[f2]: prop 'heavy' can be set only to 'true'",
@@ -723,7 +723,7 @@ class SpecParserRITest {
         """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().toArray()).isEqualTo(new String[] {
+        assertThat(outErrors.stream().toArray()).usingRecursiveComparison().isEqualTo(new String[] {
             "spec:types[t1]: invalid type name: 't1'",
             "spec:types[T2]: prop 'type variation in type alias' item is not string",
             "spec:types[T2]: type variation is empty",
@@ -780,7 +780,7 @@ class SpecParserRITest {
         """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().toArray()).isEqualTo(new String[] {
+        assertThat(outErrors.stream().toArray()).usingRecursiveComparison().isEqualTo(new String[] {
             "spec:funcs[F1]: invalid func name: 'F1'",
             "spec:funcs[F1]:params[P1]: invalid param name: 'P1'",
             "spec:funcs[F1]:params[P1]: unknown FTN3 func param property: 'unknown_key'",
@@ -794,6 +794,67 @@ class SpecParserRITest {
             "spec:funcs[f2]: prop 'throws' is empty",
             "spec:funcs[f3]: prop 'results' is empty",
             "spec:funcs[f3]: duplicate 'throws' item: 'Error'"
+        });
+        assertNull(ifaceSpec);
+    }
+
+    @Test
+    void invalidTypeConstraintsOnVariation() {
+        var outErrors = new ArrayList<String>();
+        var ifaceSpec = parser.parse("""
+        {
+            "iface": "com.example.test",
+            "version": "1.23",
+            "ftn3rev": "1.10",
+            "types": {
+                "TV": [ "number", "map", "string" ],
+                "Tmin": {
+                    "type": "TV",
+                    "min": 123
+                },
+                "Tmax": {
+                    "type": "TV",
+                    "max": 123
+                },
+                "Tminlen": {
+                    "type": "TV",
+                    "minlen": 123
+                },
+                "Tmaxlen": {
+                    "type": "TV",
+                    "maxlen": 123
+                },
+                "Tfields": {
+                    "type": "TV",
+                    "fields": { "f": "integer" }
+                },
+                "Titems": {
+                    "type": "TV",
+                    "items": [ "SomeItem" ]
+                },
+                "Telemtype": {
+                    "type": "TV",
+                    "elemtype": "number"
+                },
+                "Tregex": {
+                    "type": "TV",
+                    "regex": "^$"
+                }
+            }
+        }
+        """, (errs) -> outErrors.addAll(errs)).orElse(null);
+
+        assertFalse(outErrors.isEmpty());
+        assertThat(outErrors.stream().toArray()).usingRecursiveComparison().isEqualTo(new String[] {
+            // "spec:types[TV]: 'map' type can be used only in custom type details",
+            "spec:types[Tmin]: type constraints are not allowed on type variation",
+            "spec:types[Tmax]: type constraints are not allowed on type variation",
+            "spec:types[Tminlen]: type constraints are not allowed on type variation",
+            "spec:types[Tmaxlen]: type constraints are not allowed on type variation",
+            "spec:types[Tfields]: type constraints are not allowed on type variation",
+            "spec:types[Titems]: type constraints are not allowed on type variation",
+            "spec:types[Telemtype]: type constraints are not allowed on type variation",
+            "spec:types[Tregex]: type constraints are not allowed on type variation"
         });
         assertNull(ifaceSpec);
     }
@@ -850,7 +911,7 @@ class SpecParserRITest {
         });
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().toArray()).isEqualTo(new String[] {
+        assertThat(outErrors.stream().toArray()).usingRecursiveComparison().isEqualTo(new String[] {
             "spec: missing start",
             "spec:types[T1]: prop 'fields' is not object",
             "spec:funcs[f1]: func definition is not object",
@@ -877,7 +938,7 @@ class SpecParserRITest {
         """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().toArray()).isEqualTo(new String[] {
+        assertThat(outErrors.stream().toArray()).usingRecursiveComparison().isEqualTo(new String[] {
             "spec:types[T1]: custom type 'T2' must be defined before its reference",
             "spec:types[T3]: unknown type 'unknown'",
             "spec:types[T4]: custom type 'T5' must be defined before its reference"
@@ -898,7 +959,9 @@ class SpecParserRITest {
         """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().toArray()).isEqualTo(new String[] {"spec: unsupported ftn3rev: '2.0'"});
+        assertThat(outErrors.stream().toArray())
+                .usingRecursiveComparison()
+                .isEqualTo(new String[] {"spec: unsupported ftn3rev: '2.0'"});
 
         assertNull(ifaceSpec);
     }
@@ -915,7 +978,9 @@ class SpecParserRITest {
         """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().toArray()).isEqualTo(new String[] {"spec: unsupported ftn3rev: '1.999'"});
+        assertThat(outErrors.stream().toArray())
+                .usingRecursiveComparison()
+                .isEqualTo(new String[] {"spec: unsupported ftn3rev: '1.999'"});
 
         assertNull(ifaceSpec);
     }
@@ -982,9 +1047,26 @@ class SpecParserRITest {
                 },
                 "T12": {
                     "type": "map",
-                    "elemtype": "integer"
+                    "elemtype": "integer",
+                    "minlen": 1,
+                    "maxlen": 2
                 },
-                "T13": ["integer", "string"]
+                "T13": ["integer", "string"],
+                "T14": {
+                    "type": "integer",
+                    "min": 2,
+                    "max": 1
+                },
+                "T15": {
+                    "type": "number",
+                    "min": 2.00000000000001,
+                    "max": 1.99999999999999
+                },
+                "T16": {
+                    "type": "string",
+                    "minlen": -1,
+                    "maxlen": -2
+                }
             },
             "funcs": {
                 "f1": {
@@ -1008,26 +1090,32 @@ class SpecParserRITest {
         """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().toArray()).isEqualTo(new String[] {
+        assertThat(outErrors.stream().toArray()).usingRecursiveComparison().isEqualTo(new String[] {
             "spec: cannot inherit spec of incompatible ftn3rev: 'com.example.import1:3.1'",
             "spec: cannot import spec of incompatible ftn3rev: 'com.example.import2:2.1'",
             "spec: cannot import spec of incompatible ftn3rev: 'com.example.import3:1.9999'",
             "spec:types[T1]: 'min'/'max' is supported only for 'number' and 'integer'",
             "spec:types[T2]: 'min'/'max' is supported only for 'number' and 'integer'",
-            "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
-            "spec:types[T4]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
+            "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
+            "spec:types[T4]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
             "spec:types[T5]: 'regex' is supported only for 'string'",
-            "spec:types[T6]: 'map' type can be used only in custom type details",
+            // "spec:types[T6]: 'map' type can be used only in custom type details",
             "spec:types[T6]: 'fields' is supported only for 'map'",
             "spec:types[T7]: 'elemtype' is supported only for 'map' and 'array'",
             "spec:types[T8]: 'items' is supported only for 'enum' and 'set'",
             "spec:types[T9]: 'enum' and 'set' require 'items'",
             "spec:types[T10]: 'enum' and 'set' require 'items'",
-            "spec:types[T11]: 'map' requires 'fields' or 'elemtype'",
-            "spec: 'data' type can be used only in custom type details",
-            "spec: 'enum' type can be used only in custom type details",
-            "spec: 'set' type can be used only in custom type details",
+            "spec:types[T14]: 'min' must not be greater than 'max'",
+            "spec:types[T15]: 'min' must not be greater than 'max'",
+            "spec:types[T16]: 'minlen' must not be greater than 'maxlen'",
+            "spec:types[T16]: 'minlen' cannot be less than 0",
+            "spec:types[T16]: 'maxlen' cannot be less than 0",
+            // "spec:types[T11]: 'map' requires 'fields' or 'elemtype'",
+            "spec:funcs[f1]: 'data' type can be used only in custom type details",
+            "spec:funcs[f1]: 'enum' type can be used only in custom type details",
+            "spec:funcs[f1]: 'set' type can be used only in custom type details",
             "spec: 'data' binary type requires 'BinaryData' constraint",
+            "spec: 'minlen'/'maxlen' for 'map' type requires FTN3 rev 1.10 or above",
             "spec: 'data' type requires FTN3 rev 1.9 or above",
             "spec: 'maxreqsize'/'maxrspsize' requires FTN3 rev 1.8 or above",
             "spec: result type instead of result variables requires FTN3 rev 1.7 or above",
@@ -1035,7 +1123,7 @@ class SpecParserRITest {
             "spec: 'elemtype' in 'map' requires FTN3 rev 1.6 or above",
             "spec: 'enum' type requires FTN3 rev 1.6 or above",
             "spec: 'set' type requires FTN3 rev 1.6 or above",
-            "spec: 'minlen'/'maxlen' for string type requires FTN3 rev 1.5 or above",
+            "spec: 'minlen'/'maxlen' for 'string' type requires FTN3 rev 1.5 or above",
             "spec: 'seclvl' requires FTN3 rev 1.3 or above",
             "spec: 'MessageSignature' constraint requires FTN3 rev 1.2 or above",
             "spec: 'ftn3rev' requires FTN3 rev 1.1 or above",
@@ -1071,7 +1159,7 @@ class SpecParserRITest {
         """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().toArray()).isEqualTo(new String[] {
+        assertThat(outErrors.stream().toArray()).usingRecursiveComparison().isEqualTo(new String[] {
             "spec: cannot inherit spec of incompatible ftn3rev: 'com.example.import1:1.999'",
             "spec: 'BinaryData' constraint requires FTN3 rev 1.9 or above"
         });
@@ -1099,8 +1187,8 @@ class SpecParserRITest {
         """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().toArray()).isEqualTo(new String[] {
-            "spec: 'data' type can be used only in custom type details",
+        assertThat(outErrors.stream().toArray()).usingRecursiveComparison().isEqualTo(new String[] {
+            "spec:funcs[f1]: 'data' type can be used only in custom type details",
             "spec: 'data' binary type requires 'BinaryData' constraint",
             "spec: 'data' type requires FTN3 rev 1.9 or above"
         });
@@ -1164,7 +1252,9 @@ class SpecParserRITest {
                 },
                 "T12": {
                     "type": "map",
-                    "elemtype": "integer"
+                    "elemtype": "integer",
+                    "minlen": 1,
+                    "maxlen": 2
                 },
                 "T13": ["integer", "string"]
             },
@@ -1190,23 +1280,24 @@ class SpecParserRITest {
         """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().toArray()).isEqualTo(new String[] {
+        assertThat(outErrors.stream().toArray()).usingRecursiveComparison().isEqualTo(new String[] {
             "spec:types[T1]: 'min'/'max' is supported only for 'number' and 'integer'",
             "spec:types[T2]: 'min'/'max' is supported only for 'number' and 'integer'",
-            "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
-            "spec:types[T4]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
+            "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
+            "spec:types[T4]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
             "spec:types[T5]: 'regex' is supported only for 'string'",
-            "spec:types[T6]: 'map' type can be used only in custom type details",
+            // "spec:types[T6]: 'map' type can be used only in custom type details",
             "spec:types[T6]: 'fields' is supported only for 'map'",
             "spec:types[T7]: 'elemtype' is supported only for 'map' and 'array'",
             "spec:types[T8]: 'items' is supported only for 'enum' and 'set'",
             "spec:types[T9]: 'enum' and 'set' require 'items'",
             "spec:types[T10]: 'enum' and 'set' require 'items'",
-            "spec:types[T11]: 'map' requires 'fields' or 'elemtype'",
-            "spec: 'data' type can be used only in custom type details",
-            "spec: 'enum' type can be used only in custom type details",
-            "spec: 'set' type can be used only in custom type details",
+            // "spec:types[T11]: 'map' requires 'fields' or 'elemtype'",
+            "spec:funcs[f1]: 'data' type can be used only in custom type details",
+            "spec:funcs[f1]: 'enum' type can be used only in custom type details",
+            "spec:funcs[f1]: 'set' type can be used only in custom type details",
             "spec: 'data' binary type requires 'BinaryData' constraint",
+            "spec: 'minlen'/'maxlen' for 'map' type requires FTN3 rev 1.10 or above",
             "spec: 'data' type requires FTN3 rev 1.9 or above",
             "spec: 'maxreqsize'/'maxrspsize' requires FTN3 rev 1.8 or above",
             "spec: result type instead of result variables requires FTN3 rev 1.7 or above",
@@ -1214,7 +1305,7 @@ class SpecParserRITest {
             "spec: 'elemtype' in 'map' requires FTN3 rev 1.6 or above",
             "spec: 'enum' type requires FTN3 rev 1.6 or above",
             "spec: 'set' type requires FTN3 rev 1.6 or above",
-            "spec: 'minlen'/'maxlen' for string type requires FTN3 rev 1.5 or above",
+            "spec: 'minlen'/'maxlen' for 'string' type requires FTN3 rev 1.5 or above",
             "spec: 'seclvl' requires FTN3 rev 1.3 or above",
             "spec: 'MessageSignature' constraint requires FTN3 rev 1.2 or above",
         });
@@ -1278,7 +1369,9 @@ class SpecParserRITest {
                 },
                 "T12": {
                     "type": "map",
-                    "elemtype": "integer"
+                    "elemtype": "integer",
+                    "minlen": 1,
+                    "maxlen": 2
                 },
                 "T13": ["integer", "string"]
             },
@@ -1304,23 +1397,24 @@ class SpecParserRITest {
         """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().toArray()).isEqualTo(new String[] {
+        assertThat(outErrors.stream().toArray()).usingRecursiveComparison().isEqualTo(new String[] {
             "spec:types[T1]: 'min'/'max' is supported only for 'number' and 'integer'",
             "spec:types[T2]: 'min'/'max' is supported only for 'number' and 'integer'",
-            "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
-            "spec:types[T4]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
+            "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
+            "spec:types[T4]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
             "spec:types[T5]: 'regex' is supported only for 'string'",
-            "spec:types[T6]: 'map' type can be used only in custom type details",
+            // "spec:types[T6]: 'map' type can be used only in custom type details",
             "spec:types[T6]: 'fields' is supported only for 'map'",
             "spec:types[T7]: 'elemtype' is supported only for 'map' and 'array'",
             "spec:types[T8]: 'items' is supported only for 'enum' and 'set'",
             "spec:types[T9]: 'enum' and 'set' require 'items'",
             "spec:types[T10]: 'enum' and 'set' require 'items'",
-            "spec:types[T11]: 'map' requires 'fields' or 'elemtype'",
-            "spec: 'data' type can be used only in custom type details",
-            "spec: 'enum' type can be used only in custom type details",
-            "spec: 'set' type can be used only in custom type details",
+            // "spec:types[T11]: 'map' requires 'fields' or 'elemtype'",
+            "spec:funcs[f1]: 'data' type can be used only in custom type details",
+            "spec:funcs[f1]: 'enum' type can be used only in custom type details",
+            "spec:funcs[f1]: 'set' type can be used only in custom type details",
             "spec: 'data' binary type requires 'BinaryData' constraint",
+            "spec: 'minlen'/'maxlen' for 'map' type requires FTN3 rev 1.10 or above",
             "spec: 'data' type requires FTN3 rev 1.9 or above",
             "spec: 'maxreqsize'/'maxrspsize' requires FTN3 rev 1.8 or above",
             "spec: result type instead of result variables requires FTN3 rev 1.7 or above",
@@ -1328,7 +1422,7 @@ class SpecParserRITest {
             "spec: 'elemtype' in 'map' requires FTN3 rev 1.6 or above",
             "spec: 'enum' type requires FTN3 rev 1.6 or above",
             "spec: 'set' type requires FTN3 rev 1.6 or above",
-            "spec: 'minlen'/'maxlen' for string type requires FTN3 rev 1.5 or above",
+            "spec: 'minlen'/'maxlen' for 'string' type requires FTN3 rev 1.5 or above",
             "spec: 'seclvl' requires FTN3 rev 1.3 or above",
         });
 
@@ -1391,7 +1485,9 @@ class SpecParserRITest {
                 },
                 "T12": {
                     "type": "map",
-                    "elemtype": "integer"
+                    "elemtype": "integer",
+                    "minlen": 1,
+                    "maxlen": 2
                 },
                 "T13": ["integer", "string"]
             },
@@ -1417,23 +1513,24 @@ class SpecParserRITest {
         """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().toArray()).isEqualTo(new String[] {
+        assertThat(outErrors.stream().toArray()).usingRecursiveComparison().isEqualTo(new String[] {
             "spec:types[T1]: 'min'/'max' is supported only for 'number' and 'integer'",
             "spec:types[T2]: 'min'/'max' is supported only for 'number' and 'integer'",
-            "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
-            "spec:types[T4]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
+            "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
+            "spec:types[T4]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
             "spec:types[T5]: 'regex' is supported only for 'string'",
-            "spec:types[T6]: 'map' type can be used only in custom type details",
+            // "spec:types[T6]: 'map' type can be used only in custom type details",
             "spec:types[T6]: 'fields' is supported only for 'map'",
             "spec:types[T7]: 'elemtype' is supported only for 'map' and 'array'",
             "spec:types[T8]: 'items' is supported only for 'enum' and 'set'",
             "spec:types[T9]: 'enum' and 'set' require 'items'",
             "spec:types[T10]: 'enum' and 'set' require 'items'",
-            "spec:types[T11]: 'map' requires 'fields' or 'elemtype'",
-            "spec: 'data' type can be used only in custom type details",
-            "spec: 'enum' type can be used only in custom type details",
-            "spec: 'set' type can be used only in custom type details",
+            // "spec:types[T11]: 'map' requires 'fields' or 'elemtype'",
+            "spec:funcs[f1]: 'data' type can be used only in custom type details",
+            "spec:funcs[f1]: 'enum' type can be used only in custom type details",
+            "spec:funcs[f1]: 'set' type can be used only in custom type details",
             "spec: 'data' binary type requires 'BinaryData' constraint",
+            "spec: 'minlen'/'maxlen' for 'map' type requires FTN3 rev 1.10 or above",
             "spec: 'data' type requires FTN3 rev 1.9 or above",
             "spec: 'maxreqsize'/'maxrspsize' requires FTN3 rev 1.8 or above",
             "spec: result type instead of result variables requires FTN3 rev 1.7 or above",
@@ -1441,7 +1538,7 @@ class SpecParserRITest {
             "spec: 'elemtype' in 'map' requires FTN3 rev 1.6 or above",
             "spec: 'enum' type requires FTN3 rev 1.6 or above",
             "spec: 'set' type requires FTN3 rev 1.6 or above",
-            "spec: 'minlen'/'maxlen' for string type requires FTN3 rev 1.5 or above",
+            "spec: 'minlen'/'maxlen' for 'string' type requires FTN3 rev 1.5 or above",
         });
 
         assertNull(ifaceSpec);
@@ -1503,7 +1600,9 @@ class SpecParserRITest {
                 },
                 "T12": {
                     "type": "map",
-                    "elemtype": "integer"
+                    "elemtype": "integer",
+                    "minlen": 1,
+                    "maxlen": 2
                 },
                 "T13": ["integer", "string"]
             },
@@ -1529,23 +1628,24 @@ class SpecParserRITest {
         """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().toArray()).isEqualTo(new String[] {
+        assertThat(outErrors.stream().toArray()).usingRecursiveComparison().isEqualTo(new String[] {
             "spec:types[T1]: 'min'/'max' is supported only for 'number' and 'integer'",
             "spec:types[T2]: 'min'/'max' is supported only for 'number' and 'integer'",
-            "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
-            "spec:types[T4]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
+            "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
+            "spec:types[T4]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
             "spec:types[T5]: 'regex' is supported only for 'string'",
-            "spec:types[T6]: 'map' type can be used only in custom type details",
+            // "spec:types[T6]: 'map' type can be used only in custom type details",
             "spec:types[T6]: 'fields' is supported only for 'map'",
             "spec:types[T7]: 'elemtype' is supported only for 'map' and 'array'",
             "spec:types[T8]: 'items' is supported only for 'enum' and 'set'",
             "spec:types[T9]: 'enum' and 'set' require 'items'",
             "spec:types[T10]: 'enum' and 'set' require 'items'",
-            "spec:types[T11]: 'map' requires 'fields' or 'elemtype'",
-            "spec: 'data' type can be used only in custom type details",
-            "spec: 'enum' type can be used only in custom type details",
-            "spec: 'set' type can be used only in custom type details",
+            // "spec:types[T11]: 'map' requires 'fields' or 'elemtype'",
+            "spec:funcs[f1]: 'data' type can be used only in custom type details",
+            "spec:funcs[f1]: 'enum' type can be used only in custom type details",
+            "spec:funcs[f1]: 'set' type can be used only in custom type details",
             "spec: 'data' binary type requires 'BinaryData' constraint",
+            "spec: 'minlen'/'maxlen' for 'map' type requires FTN3 rev 1.10 or above",
             "spec: 'data' type requires FTN3 rev 1.9 or above",
             "spec: 'maxreqsize'/'maxrspsize' requires FTN3 rev 1.8 or above",
             "spec: result type instead of result variables requires FTN3 rev 1.7 or above",
@@ -1614,7 +1714,9 @@ class SpecParserRITest {
                 },
                 "T12": {
                     "type": "map",
-                    "elemtype": "integer"
+                    "elemtype": "integer",
+                    "minlen": 1,
+                    "maxlen": 2
                 },
                 "T13": ["integer", "string"]
             },
@@ -1640,23 +1742,24 @@ class SpecParserRITest {
         """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().toArray()).isEqualTo(new String[] {
+        assertThat(outErrors.stream().toArray()).usingRecursiveComparison().isEqualTo(new String[] {
             "spec:types[T1]: 'min'/'max' is supported only for 'number' and 'integer'",
             "spec:types[T2]: 'min'/'max' is supported only for 'number' and 'integer'",
-            "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
-            "spec:types[T4]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
+            "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
+            "spec:types[T4]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
             "spec:types[T5]: 'regex' is supported only for 'string'",
-            "spec:types[T6]: 'map' type can be used only in custom type details",
+            // "spec:types[T6]: 'map' type can be used only in custom type details",
             "spec:types[T6]: 'fields' is supported only for 'map'",
             "spec:types[T7]: 'elemtype' is supported only for 'map' and 'array'",
             "spec:types[T8]: 'items' is supported only for 'enum' and 'set'",
             "spec:types[T9]: 'enum' and 'set' require 'items'",
             "spec:types[T10]: 'enum' and 'set' require 'items'",
-            "spec:types[T11]: 'map' requires 'fields' or 'elemtype'",
-            "spec: 'data' type can be used only in custom type details",
-            "spec: 'enum' type can be used only in custom type details",
-            "spec: 'set' type can be used only in custom type details",
+            // "spec:types[T11]: 'map' requires 'fields' or 'elemtype'",
+            "spec:funcs[f1]: 'data' type can be used only in custom type details",
+            "spec:funcs[f1]: 'enum' type can be used only in custom type details",
+            "spec:funcs[f1]: 'set' type can be used only in custom type details",
             "spec: 'data' binary type requires 'BinaryData' constraint",
+            "spec: 'minlen'/'maxlen' for 'map' type requires FTN3 rev 1.10 or above",
             "spec: 'data' type requires FTN3 rev 1.9 or above",
             "spec: 'maxreqsize'/'maxrspsize' requires FTN3 rev 1.8 or above",
             "spec: result type instead of result variables requires FTN3 rev 1.7 or above",
@@ -1721,7 +1824,9 @@ class SpecParserRITest {
                 },
                 "T12": {
                     "type": "map",
-                    "elemtype": "integer"
+                    "elemtype": "integer",
+                    "minlen": 1,
+                    "maxlen": 2
                 },
                 "T13": ["integer", "string"]
             },
@@ -1747,23 +1852,24 @@ class SpecParserRITest {
         """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().toArray()).isEqualTo(new String[] {
+        assertThat(outErrors.stream().toArray()).usingRecursiveComparison().isEqualTo(new String[] {
             "spec:types[T1]: 'min'/'max' is supported only for 'number' and 'integer'",
             "spec:types[T2]: 'min'/'max' is supported only for 'number' and 'integer'",
-            "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
-            "spec:types[T4]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
+            "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
+            "spec:types[T4]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
             "spec:types[T5]: 'regex' is supported only for 'string'",
-            "spec:types[T6]: 'map' type can be used only in custom type details",
+            // "spec:types[T6]: 'map' type can be used only in custom type details",
             "spec:types[T6]: 'fields' is supported only for 'map'",
             "spec:types[T7]: 'elemtype' is supported only for 'map' and 'array'",
             "spec:types[T8]: 'items' is supported only for 'enum' and 'set'",
             "spec:types[T9]: 'enum' and 'set' require 'items'",
             "spec:types[T10]: 'enum' and 'set' require 'items'",
-            "spec:types[T11]: 'map' requires 'fields' or 'elemtype'",
-            "spec: 'data' type can be used only in custom type details",
-            "spec: 'enum' type can be used only in custom type details",
-            "spec: 'set' type can be used only in custom type details",
+            // "spec:types[T11]: 'map' requires 'fields' or 'elemtype'",
+            "spec:funcs[f1]: 'data' type can be used only in custom type details",
+            "spec:funcs[f1]: 'enum' type can be used only in custom type details",
+            "spec:funcs[f1]: 'set' type can be used only in custom type details",
             "spec: 'data' binary type requires 'BinaryData' constraint",
+            "spec: 'minlen'/'maxlen' for 'map' type requires FTN3 rev 1.10 or above",
             "spec: 'data' type requires FTN3 rev 1.9 or above",
             "spec: 'maxreqsize'/'maxrspsize' requires FTN3 rev 1.8 or above",
         });
@@ -1827,7 +1933,9 @@ class SpecParserRITest {
                 },
                 "T12": {
                     "type": "map",
-                    "elemtype": "integer"
+                    "elemtype": "integer",
+                    "minlen": 1,
+                    "maxlen": 2
                 },
                 "T13": ["integer", "string"]
             },
@@ -1853,23 +1961,24 @@ class SpecParserRITest {
         """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().toArray()).isEqualTo(new String[] {
+        assertThat(outErrors.stream().toArray()).usingRecursiveComparison().isEqualTo(new String[] {
             "spec:types[T1]: 'min'/'max' is supported only for 'number' and 'integer'",
             "spec:types[T2]: 'min'/'max' is supported only for 'number' and 'integer'",
-            "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
-            "spec:types[T4]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
+            "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
+            "spec:types[T4]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
             "spec:types[T5]: 'regex' is supported only for 'string'",
-            "spec:types[T6]: 'map' type can be used only in custom type details",
+            // "spec:types[T6]: 'map' type can be used only in custom type details",
             "spec:types[T6]: 'fields' is supported only for 'map'",
             "spec:types[T7]: 'elemtype' is supported only for 'map' and 'array'",
             "spec:types[T8]: 'items' is supported only for 'enum' and 'set'",
             "spec:types[T9]: 'enum' and 'set' require 'items'",
             "spec:types[T10]: 'enum' and 'set' require 'items'",
-            "spec:types[T11]: 'map' requires 'fields' or 'elemtype'",
-            "spec: 'data' type can be used only in custom type details",
-            "spec: 'enum' type can be used only in custom type details",
-            "spec: 'set' type can be used only in custom type details",
+            // "spec:types[T11]: 'map' requires 'fields' or 'elemtype'",
+            "spec:funcs[f1]: 'data' type can be used only in custom type details",
+            "spec:funcs[f1]: 'enum' type can be used only in custom type details",
+            "spec:funcs[f1]: 'set' type can be used only in custom type details",
             "spec: 'data' binary type requires 'BinaryData' constraint",
+            "spec: 'minlen'/'maxlen' for 'map' type requires FTN3 rev 1.10 or above",
             "spec: 'data' type requires FTN3 rev 1.9 or above",
         });
 
@@ -1932,7 +2041,9 @@ class SpecParserRITest {
                 },
                 "T12": {
                     "type": "map",
-                    "elemtype": "integer"
+                    "elemtype": "integer",
+                    "minlen": 1,
+                    "maxlen": 2
                 },
                 "T13": ["integer", "string"]
             },
@@ -1958,22 +2069,148 @@ class SpecParserRITest {
         """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
         assertFalse(outErrors.isEmpty());
-        assertThat(outErrors.stream().toArray()).isEqualTo(new String[] {
+        assertThat(outErrors.stream().toArray()).usingRecursiveComparison().isEqualTo(new String[] {
             "spec:types[T1]: 'min'/'max' is supported only for 'number' and 'integer'",
             "spec:types[T2]: 'min'/'max' is supported only for 'number' and 'integer'",
-            "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
-            "spec:types[T4]: 'minlen'/'maxlen' is supported only for 'string', 'array' and 'data'",
+            "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
+            "spec:types[T4]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
             "spec:types[T5]: 'regex' is supported only for 'string'",
-            "spec:types[T6]: 'map' type can be used only in custom type details",
+            // "spec:types[T6]: 'map' type can be used only in custom type details",
             "spec:types[T6]: 'fields' is supported only for 'map'",
             "spec:types[T7]: 'elemtype' is supported only for 'map' and 'array'",
             "spec:types[T8]: 'items' is supported only for 'enum' and 'set'",
             "spec:types[T9]: 'enum' and 'set' require 'items'",
             "spec:types[T10]: 'enum' and 'set' require 'items'",
-            "spec:types[T11]: 'map' requires 'fields' or 'elemtype'",
-            "spec: 'data' type can be used only in custom type details",
-            "spec: 'enum' type can be used only in custom type details",
-            "spec: 'set' type can be used only in custom type details",
+            // "spec:types[T11]: 'map' requires 'fields' or 'elemtype'",
+            "spec:funcs[f1]: 'data' type can be used only in custom type details",
+            "spec:funcs[f1]: 'enum' type can be used only in custom type details",
+            "spec:funcs[f1]: 'set' type can be used only in custom type details",
+            "spec: 'data' binary type requires 'BinaryData' constraint",
+            "spec: 'minlen'/'maxlen' for 'map' type requires FTN3 rev 1.10 or above",
+        });
+
+        assertNull(ifaceSpec);
+    }
+
+    @Test
+    void validationFailures1_10() {
+        var outErrors = new ArrayList<String>();
+        var ifaceSpec = parser.parse("""
+        {
+            "iface": "com.example.test",
+            "version": "1.23",
+            "ftn3rev": "1.10",
+            "types": {
+                "T1": {
+                    "type": "string",
+                    "min": 1,
+                    "minlen": 2
+                },
+                "T2": {
+                    "type": "string",
+                    "max": 1,
+                    "maxlen": 2
+                },
+                "T3": {
+                    "type": "integer",
+                    "maxlen": 1
+                },
+                "T4": {
+                    "type": "integer",
+                    "minlen": 1
+                },
+                "T5": {
+                    "type": "integer",
+                    "regex": "str"
+                },
+                "T6": {
+                    "type": "integer",
+                    "fields": {
+                        "f1": "map"
+                    }
+                },
+                "T7": {
+                    "type": "integer",
+                    "elemtype": "integer"
+                },
+                "T8": {
+                    "type": "integer",
+                    "items": ["integer"]
+                },
+                "T9": {
+                    "type": "enum"
+                },
+                "T10": {
+                    "type": "set"
+                },
+                "T11": {
+                    "type": "map"
+                },
+                "T12": {
+                    "type": "map",
+                    "elemtype": "integer",
+                    "minlen": 1,
+                    "maxlen": 2
+                },
+                "T13": ["integer", "string"],
+                "TMapFields": {
+                    "type": "map",
+                    "fields": { "f": "any" }
+                },
+                "T14": {
+                    "type": "TMapFields",
+                    "elemtype": "integer"
+                },
+                "T15": {
+                    "type": "TMapFields",
+                    "minlen": 1
+                },
+                "T16": {
+                    "type": "TMapFields",
+                    "maxlen": 2
+                }
+            },
+            "funcs": {
+                "f1": {
+                    "params": {
+                        "p_any": "any",
+                        "p_data": "data",
+                        "p_enum": "enum",
+                        "p_set": "set"
+                    },
+                    "maxreqsize": "1M"
+                },
+                "f2": {
+                    "results": "integer",
+                    "maxrspsize": "1M",
+                    "seclvl": "SomeLevel",
+                    "heavy": true
+                }
+            },
+            "requires": [ "MessageSignature", "BiDirectChannel"]
+        }
+        """, (errs) -> outErrors.addAll(errs)).orElse(null);
+
+        assertFalse(outErrors.isEmpty());
+        assertThat(outErrors.stream().toArray()).usingRecursiveComparison().isEqualTo(new String[] {
+            "spec:types[T1]: 'min'/'max' is supported only for 'number' and 'integer'",
+            "spec:types[T2]: 'min'/'max' is supported only for 'number' and 'integer'",
+            "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
+            "spec:types[T4]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
+            "spec:types[T5]: 'regex' is supported only for 'string'",
+            // "spec:types[T6]: 'map' type can be used only in custom type details",
+            "spec:types[T6]: 'fields' is supported only for 'map'",
+            "spec:types[T7]: 'elemtype' is supported only for 'map' and 'array'",
+            "spec:types[T8]: 'items' is supported only for 'enum' and 'set'",
+            "spec:types[T9]: 'enum' and 'set' require 'items'",
+            "spec:types[T10]: 'enum' and 'set' require 'items'",
+            "spec:types[T14]: 'map' constraint 'fields' cannot be used with 'elemtype'",
+            "spec:types[T15]: 'map' constraint 'fields' cannot be used with 'minlen'",
+            "spec:types[T16]: 'map' constraint 'fields' cannot be used with 'maxlen'",
+            // "spec:types[T11]: 'map' requires 'fields' or 'elemtype'",
+            "spec:funcs[f1]: 'data' type can be used only in custom type details",
+            "spec:funcs[f1]: 'enum' type can be used only in custom type details",
+            "spec:funcs[f1]: 'set' type can be used only in custom type details",
             "spec: 'data' binary type requires 'BinaryData' constraint",
         });
 
