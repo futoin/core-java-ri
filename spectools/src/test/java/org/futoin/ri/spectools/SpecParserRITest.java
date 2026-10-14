@@ -717,7 +717,26 @@ class SpecParserRITest {
                     "type": "set",
                     "items": 123,
                     "unknown_key": 123
+                },
+                "DupSamples": {
+                    "type": "string",
+                    "regex": "^[a-z]{1,11}\\\\.[A-Z0-9]{1,11}$",
+                    "samples": [
+                        "a.A",
+                        "a.A"
+                    ]
+                },
+                "EmptySamples": {
+                    "type": "string",
+                    "regex": "^[a-z]{1,11}\\\\.[A-Z0-9]{1,11}$",
+                    "samples": []
+                },
+                "WrongSamples": {
+                    "type": "string",
+                    "regex": "^[a-z]{1,11}\\\\.[A-Z0-9]{1,11}$",
+                    "samples": "SomeSample"
                 }
+
             }
         }
         """, (errs) -> outErrors.addAll(errs)).orElse(null);
@@ -738,7 +757,10 @@ class SpecParserRITest {
             "spec:types[T6]: prop 'fields' is empty",
             "spec:types[T6]: 'items' is empty",
             "spec:types[T7]: 'items' is not array",
-            "spec:types[T7]: Unknown FTN3 type property: 'unknown_key'"
+            "spec:types[T7]: Unknown FTN3 type property: 'unknown_key'",
+            "spec:types[DupSamples]: duplicate 'samples' item: 'a.A'",
+            "spec:types[EmptySamples]: 'samples' is empty",
+            "spec:types[WrongSamples]: 'samples' is not array",
         });
         assertNull(ifaceSpec);
     }
@@ -2045,7 +2067,16 @@ class SpecParserRITest {
                     "minlen": 1,
                     "maxlen": 2
                 },
-                "T13": ["integer", "string"]
+                "T13": ["integer", "string"],
+                "T14": {
+                    "type": "string",
+                    "regex": "^[a-z]{1,10}\\\\.[A-Z]{1,10}$",
+                    "samples": [
+                        "a.A",
+                        "afghij.EFGIJ",
+                        "abcdefghij.ABCDEFGHIJ"
+                    ]
+                }
             },
             "funcs": {
                 "f1": {
@@ -2087,6 +2118,7 @@ class SpecParserRITest {
             "spec:funcs[f1]: 'set' type can be used only in custom type details",
             "spec: 'data' binary type requires 'BinaryData' constraint",
             "spec: 'minlen'/'maxlen' for 'map' type requires FTN3 rev 1.10 or above",
+            "spec: 'samples' type constraint requires FTN3 rev 1.10 or above",
         });
 
         assertNull(ifaceSpec);
@@ -2168,6 +2200,17 @@ class SpecParserRITest {
                 "T16": {
                     "type": "TMapFields",
                     "maxlen": 2
+                },
+                "T17": {
+                    "type": "string",
+                    "regex": "^[a-z]{1,10}\\\\.[A-Z]{1,10}$",
+                    "samples": [
+                        "a.A",
+                        "afghij.EFGIJ",
+                        "afghij.EFGIJ123",
+                        "abcdefghij.ABCDEFGHIJ",
+                        "abcdefghij.ABCDEFGHIJK"
+                    ]
                 }
             },
             "funcs": {
@@ -2208,6 +2251,8 @@ class SpecParserRITest {
             "spec:types[T15]: 'map' constraint 'fields' cannot be used with 'minlen'",
             "spec:types[T16]: 'map' constraint 'fields' cannot be used with 'maxlen'",
             // "spec:types[T11]: 'map' requires 'fields' or 'elemtype'",
+            "spec:types[T17]: 'samples' matching failed for: 'afghij.EFGIJ123'",
+            "spec:types[T17]: 'samples' matching failed for: 'abcdefghij.ABCDEFGHIJK'",
             "spec:funcs[f1]: 'data' type can be used only in custom type details",
             "spec:funcs[f1]: 'enum' type can be used only in custom type details",
             "spec:funcs[f1]: 'set' type can be used only in custom type details",

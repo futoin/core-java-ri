@@ -513,6 +513,7 @@ public final class SpecParserRI implements SpecParser {
             Integer minlen = null;
             Integer maxlen = null;
             String regex = null;
+            Set<String> samples = null;
             IfaceSpec.Type elemtype = null;
             Map<String, IfaceSpec.Type.Field> fields = null;
             List<TransitSpec.Value> items = null;
@@ -548,6 +549,28 @@ public final class SpecParserRI implements SpecParser {
                             break;
                         case "regex":
                             regex = parseStringProp(typeProp);
+                            break;
+                        case "samples":
+                            if (checkToken(JsonToken.START_ARRAY, "''{0}'' is not array", typeProp)) {
+                                samples = new LinkedHashSet<>();
+
+                                for (token = parser.nextToken();
+                                        token != JsonToken.END_ARRAY;
+                                        token = parser.nextToken()) {
+                                    var sample = parseStringItem(typeProp);
+
+                                    if (sample != null && !samples.add(sample)) {
+                                        addError("duplicate ''samples'' item: ''{0}''", sample);
+                                    }
+                                }
+
+                                if (samples.isEmpty()) {
+                                    addError("''{0}'' is empty", typeProp);
+                                    samples = null;
+                                }
+                            } else {
+                                parser.skipChildren();
+                            }
                             break;
                         case "elemtype":
                             elemtype = parseTypeVariation(typeProp);
@@ -678,6 +701,7 @@ public final class SpecParserRI implements SpecParser {
                             Optional.ofNullable(minlen),
                             Optional.ofNullable(maxlen),
                             Optional.ofNullable(regex),
+                            Optional.ofNullable(samples),
                             Optional.ofNullable(elemtype),
                             Optional.ofNullable(fields),
                             Optional.ofNullable(items),
@@ -1116,6 +1140,7 @@ public final class SpecParserRI implements SpecParser {
                     typeDef.minlen(),
                     typeDef.maxlen(),
                     typeDef.regex(),
+                    typeDef.samples(),
                     elemtype,
                     fields,
                     items,
@@ -1138,6 +1163,7 @@ public final class SpecParserRI implements SpecParser {
                             typeDef.minlen(),
                             typeDef.maxlen(),
                             typeDef.regex(),
+                            typeDef.samples(),
                             elemtype,
                             fields,
                             items,
@@ -1306,6 +1332,7 @@ public final class SpecParserRI implements SpecParser {
             boolean have_result_type = false;
             boolean have_type_variations = false;
             boolean have_string_minmaxlen = false;
+            boolean have_string_samples = false;
             boolean have_map_elemtype = false;
             boolean have_map_minmaxlen = false;
             boolean have_seclvl = false;
@@ -1476,6 +1503,32 @@ public final class SpecParserRI implements SpecParser {
                     }
                 }
 
+                if (mergedTypeDef.samples().isPresent()) {
+                    if (base_type == null) {
+                        addError("type constraints are not allowed on type variation");
+                        popContext();
+                        return;
+                    }
+
+                    state.have_string_samples = true;
+
+                    if (!IfaceSpec.TYPE_string.equals(base_type)) {
+                        addError("''samples'' is supported only for ''string''");
+                    }
+
+                    if (mergedTypeDef.regex().isPresent()) {
+                        var re = Pattern.compile(mergedTypeDef.regex().get());
+
+                        for (var sample : mergedTypeDef.samples().get()) {
+                            if (!re.matcher(sample).matches()) {
+                                addError("''samples'' matching failed for: ''{0}''", sample);
+                            }
+                        }
+                    } else {
+                        addError("''samples'' is supported only with ''regex'' constraint");
+                    }
+                }
+
                 if (mergedTypeDef.fields().isPresent()) {
                     if (base_type == null) {
                         addError("type constraints are not allowed on type variation");
@@ -1608,6 +1661,10 @@ public final class SpecParserRI implements SpecParser {
 
             if (state.have_map_minmaxlen) {
                 addError("''minlen''/''maxlen'' for ''map'' type requires FTN3 rev 1.10 or above");
+            }
+
+            if (state.have_string_samples) {
+                addError("''samples'' type constraint requires FTN3 rev 1.10 or above");
             }
         }
 
@@ -1909,12 +1966,20 @@ public final class SpecParserRI implements SpecParser {
                     if (check_regex) {
                         var baseRegex = baseType.regex().orElse(null);
                         var derivedRegex = derivedType.regex().orElse(null);
+                        var baseSamples = baseType.samples().orElse(null);
 
                         if (baseRegex == null && derivedRegex != null) {
                             addError("{0} type has ''regex'' constraint", typeRef);
                             check_failed = true;
-                        } else {
-                            // no viable way to check regex compatibility
+                        } else if (baseSamples != null && derivedRegex != null) {
+                            var re = Pattern.compile(derivedRegex);
+
+                            for (var sample : baseSamples) {
+                                if (!re.matcher(sample).matches()) {
+                                    addError("base ''samples'' failed matching derived ``regex` for: ''{0}''", sample);
+                                    check_failed = true;
+                                }
+                            }
                         }
                     }
 
@@ -2079,6 +2144,7 @@ public final class SpecParserRI implements SpecParser {
                 Integer minlen = null;
                 Integer maxlen = null;
                 String regex = null;
+                Set<String> samples = null;
                 Map<String, IfaceSpec.Type.Field> fields = null;
                 IfaceSpec.Type elemtype = null;
                 List<TransitSpec.Value> items = null;
@@ -2105,6 +2171,9 @@ public final class SpecParserRI implements SpecParser {
                     if (regex == null && t.regex().isPresent()) {
                         regex = t.regex().get();
                     }
+                    if (samples == null && t.samples().isPresent()) {
+                        samples = t.samples().get();
+                    }
                     if (elemtype == null && t.elemtype().isPresent()) {
                         elemtype = t.elemtype().get();
                     }
@@ -2127,6 +2196,7 @@ public final class SpecParserRI implements SpecParser {
                         Optional.ofNullable(minlen),
                         Optional.ofNullable(maxlen),
                         Optional.ofNullable(regex),
+                        Optional.ofNullable(samples),
                         Optional.ofNullable(elemtype),
                         Optional.ofNullable(fields),
                         Optional.ofNullable(items),

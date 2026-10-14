@@ -72,6 +72,7 @@ public final record IfaceSpecRI(
      * @param minlen see IfaceSpec.Type.minlen()
      * @param maxlen see IfaceSpec.Type.maxlen()
      * @param regex see IfaceSpec.Type.regex()
+     * @param samples see IfaceSpec.Type.samples()
      * @param elemtype see IfaceSpec.Type.elemtype()
      * @param fields see IfaceSpec.Type.fields()
      * @param items see IfaceSpec.Type.items()
@@ -89,6 +90,7 @@ public final record IfaceSpecRI(
             Optional<Integer> minlen,
             Optional<Integer> maxlen,
             Optional<String> regex,
+            Optional<Set<String>> samples,
             Optional<IfaceSpec.Type> elemtype,
             Optional<Map<String, IfaceSpec.Type.Field>> fields,
             Optional<List<TransitSpec.Value>> items,
@@ -107,6 +109,7 @@ public final record IfaceSpecRI(
                     null,
                     name,
                     0,
+                    Optional.empty(),
                     Optional.empty(),
                     Optional.empty(),
                     Optional.empty(),
@@ -142,6 +145,7 @@ public final record IfaceSpecRI(
                     Optional.empty(),
                     Optional.empty(),
                     Optional.empty(),
+                    Optional.empty(),
                     Optional.of(variation),
                     Optional.ofNullable(mergedTypes));
         }
@@ -157,6 +161,7 @@ public final record IfaceSpecRI(
                     ifacever,
                     name,
                     -1,
+                    Optional.empty(),
                     Optional.empty(),
                     Optional.empty(),
                     Optional.empty(),

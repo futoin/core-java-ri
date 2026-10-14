@@ -696,7 +696,7 @@ class SpecToolRICompatTest {
         {
             "iface": "com.example.test",
             "version": "1.2",
-            "ftn3rev": "1.9",
+            "ftn3rev": "1.10",
             "imports": [
                 "com.example.import:1.0"
             ],
@@ -851,5 +851,59 @@ class SpecToolRICompatTest {
         });
         assertFalse(check);
         assertNotNull(ifaceSpec);
+    }
+
+    @Test
+    void incompatibleTypesRegexSamples() {
+        var outErrors = new ArrayList<String>();
+        var ifaceSpec = parser.parse("""
+        {
+            "iface": "com.example.test",
+            "version": "1.2",
+            "ftn3rev": "1.10",
+            "imports": [
+                "com.example.regex:1.0"
+            ],
+            "types": {
+                "NewRegexSamples": {
+                    "type": "string",
+                    "regex": "^[a-z]{1,11}\\\\.[A-Z0-9]{1,11}$",
+                    "samples": [
+                        "a.A",
+                        "afghij.EFGIJ",
+                        "afghij.EFGIJ123",
+                        "abcdefghij.ABCDEFGHIJ",
+                        "abcdefghij.ABCDEFGHIJK"
+                    ]
+                }
+            },
+            "funcs": {
+                "regexFunc" : {
+                    "params": {
+                        "param_one" : "RegexSamples",
+                        "param_two" : "NewRegexSamples"
+                    },
+                    "results": {
+                        "result_one": "RegexSamples",
+                        "result_two": "NewRegexSamples"
+                    }
+                }
+            },
+            "requires": [ "BinaryData" ]
+        }
+        """, (errs) -> outErrors.addAll(errs)).orElse(null);
+        boolean check = false;
+
+        if (ifaceSpec != null) {
+            check = parser.checkBackwardCompat(ifaceSpec, (errs) -> outErrors.addAll(errs));
+        }
+
+        assertThat(outErrors.stream().toArray()).usingRecursiveComparison().isEqualTo(new String[] {
+            "spec:compat[com.example.regex:1.0]:funcs[regexFunc]:results[result_two]: base 'samples' failed matching derived ``regex` for: 'afghij.EFGIJ123'",
+            "spec:compat[com.example.regex:1.0]:funcs[regexFunc]:results[result_two]: base 'samples' failed matching derived ``regex` for: 'abcdefghij.ABCDEFGHIJK'",
+            "spec:compat[com.example.regex:1.0]:funcs[regexFunc]:results[result_two]: not compatible base type",
+        });
+        assertFalse(check);
+        assertNull(ifaceSpec);
     }
 }

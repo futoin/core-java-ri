@@ -1,0 +1,28 @@
+{
+    "iface": "com.example.regex",
+    "version": "1.0",
+    "ftn3rev": "1.10",
+    "types": {
+        "RegexSamples": {
+            "type": "string",
+            "regex": "^[a-z]{1,10}\\.[A-Z]{1,10}$",
+            "samples": [
+                "a.A",
+                "afghij.EFGIJ",
+                "abcdefghij.ABCDEFGHIJ"
+            ]
+        }
+    },
+    "funcs": {
+        "regexFunc" : {
+            "params": {
+                "param_one" : "RegexSamples",
+                "param_two" : "RegexSamples"
+            },
+            "results": {
+                "result_one": "RegexSamples",
+                "result_two": "RegexSamples"
+            }
+        }
+    }
+}
