@@ -1683,6 +1683,13 @@ public final class SpecParserRI implements SpecParser {
 
                     inspect_type.accept(r.type());
                 });
+                if (funcDef.rawupload() && funcDef.params().isPresent()) {
+                    addError("prop ''rawupload'' cannot be used with ''params''");
+                }
+                if (funcDef.rawresult()
+                        && (funcDef.resultVars().isPresent() || funcDef.result().isPresent())) {
+                    addError("prop ''rawresult'' cannot be used with ''result''");
+                }
                 if (funcDef.seclvl().isPresent()) {
                     state.have_seclvl = true;
                 }
@@ -1922,7 +1929,7 @@ public final class SpecParserRI implements SpecParser {
                     var baseBuiltinType = baseType.itemName();
                     var derivedBuiltinType = derivedType.itemName();
 
-                    if (!inResult && derivedBuiltinType.equals(IfaceSpec.TYPE_any)) {
+                    if (derivedBuiltinType.equals(IfaceSpec.TYPE_any)) {
                         // Compatible
                         localErrors.clear();
                         continue next_type;
@@ -1965,8 +1972,6 @@ public final class SpecParserRI implements SpecParser {
                             check_minmaxlen = true;
                             check_regex = true;
                             break;
-                        case IfaceSpec.TYPE_any:
-                            break;
                         default:
                             addError("unsupported builtin type ''{0}''", baseBuiltinType);
                             assert (false);
@@ -1981,28 +1986,28 @@ public final class SpecParserRI implements SpecParser {
                         var derivedMin = derivedType.min().orElse(null);
                         var derivedMax = derivedType.max().orElse(null);
 
-                        if (baseMin == null && derivedMin == null) {
-                            // pass
-                        } else if (baseMin != null && derivedMin == null) {
-                            // pass
-                        } else if (baseMin == null && derivedMin != null) {
-                            addError("{0} type has ''min'' constraint", typeRef);
-                            check_failed = true;
-                        } else if (compareNumbers(baseMin, derivedMin) < 0) {
-                            addError("{0} type has more restrictive ''min''", typeRef);
-                            check_failed = true;
+                        if (baseMin == null) {
+                            if (derivedMin != null) {
+                                addError("{0} type has ''min'' constraint", typeRef);
+                                check_failed = true;
+                            }
+                        } else if (derivedMin != null) {
+                            if (compareNumbers(baseMin, derivedMin) < 0) {
+                                addError("{0} type has more restrictive ''min''", typeRef);
+                                check_failed = true;
+                            }
                         }
 
-                        if (baseMax == null && derivedMax == null) {
-                            // pass
-                        } else if (baseMax != null && derivedMax == null) {
-                            // pass
-                        } else if (baseMax == null && derivedMax != null) {
-                            addError("{0} type has ''max'' constraint", typeRef);
-                            check_failed = true;
-                        } else if (compareNumbers(baseMax, derivedMax) > 0) {
-                            addError("{0} type has more restrictive ''max''", typeRef);
-                            check_failed = true;
+                        if (baseMax == null) {
+                            if (derivedMax != null) {
+                                addError("{0} type has ''max'' constraint", typeRef);
+                                check_failed = true;
+                            }
+                        } else if (derivedMax != null) {
+                            if (compareNumbers(baseMax, derivedMax) > 0) {
+                                addError("{0} type has more restrictive ''max''", typeRef);
+                                check_failed = true;
+                            }
                         }
                     }
 
@@ -2012,32 +2017,24 @@ public final class SpecParserRI implements SpecParser {
                         var derivedMinLen = derivedType.minlen().orElse(null);
                         var derivedMaxLen = derivedType.maxlen().orElse(null);
 
-                        if (baseMinLen == null && derivedMinLen == null) {
-                            // pass
-                        } else if (baseMinLen != null && derivedMinLen == null) {
-                            // pass
-                        } else if (baseMinLen == null && derivedMinLen != null) {
-                            addError("{0} type has ''minlen'' constraint", typeRef);
-                            check_failed = true;
-                        } else {
-                            assert (baseMinLen != null);
-
+                        if (baseMinLen == null) {
+                            if (derivedMinLen != null) {
+                                addError("{0} type has ''minlen'' constraint", typeRef);
+                                check_failed = true;
+                            }
+                        } else if (derivedMinLen != null) {
                             if (baseMinLen.compareTo(derivedMinLen) < 0) {
                                 addError("{0} type has more restrictive ''minlen''", typeRef);
                                 check_failed = true;
                             }
                         }
 
-                        if (baseMaxLen == null && derivedMaxLen == null) {
-                            // pass
-                        } else if (baseMaxLen != null && derivedMaxLen == null) {
-                            // pass
-                        } else if (baseMaxLen == null && derivedMaxLen != null) {
-                            addError("{0} type has ''maxlen'' constraint", typeRef);
-                            check_failed = true;
-                        } else {
-                            assert (baseMaxLen != null);
-
+                        if (baseMaxLen == null) {
+                            if (derivedMaxLen != null) {
+                                addError("{0} type has ''maxlen'' constraint", typeRef);
+                                check_failed = true;
+                            }
+                        } else if (derivedMaxLen != null) {
                             if (baseMaxLen.compareTo(derivedMaxLen) > 0) {
                                 addError("{0} type has more restrictive ''maxlen''", typeRef);
                                 check_failed = true;
@@ -2050,16 +2047,21 @@ public final class SpecParserRI implements SpecParser {
                         var derivedRegex = derivedType.regex().orElse(null);
                         var baseSamples = baseType.samples().orElse(null);
 
-                        if (baseRegex == null && derivedRegex != null) {
-                            addError("{0} type has ''regex'' constraint", typeRef);
-                            check_failed = true;
-                        } else if (baseSamples != null && derivedRegex != null) {
-                            var re = Pattern.compile(derivedRegex);
+                        if (derivedRegex != null) {
+                            if (baseRegex == null) {
+                                addError("{0} type has ''regex'' constraint", typeRef);
+                                check_failed = true;
+                            }
+                            if (baseSamples != null) {
+                                var re = Pattern.compile(derivedRegex);
 
-                            for (var sample : baseSamples) {
-                                if (!re.matcher(sample).matches()) {
-                                    addError("base ''samples'' failed matching derived ``regex` for: ''{0}''", sample);
-                                    check_failed = true;
+                                for (var sample : baseSamples) {
+                                    if (!re.matcher(sample).matches()) {
+                                        addError(
+                                                "base ''samples'' failed matching derived ``regex` for: ''{0}''",
+                                                sample);
+                                        check_failed = true;
+                                    }
                                 }
                             }
                         }
@@ -2069,15 +2071,12 @@ public final class SpecParserRI implements SpecParser {
                         var baseFields = baseType.fields().orElse(null);
                         var derivedTypeFields = derivedType.fields().orElse(null);
 
-                        if (baseFields == null && derivedTypeFields == null) {
-                            // pass
-                        } else if (baseFields != null && derivedTypeFields == null) {
-                            // pass
-                        } else if (baseFields == null && derivedTypeFields != null) {
-                            addError("{0} type has ''fields'' constraint", typeRef);
-                            check_failed = true;
-                        } else {
-                            assert (baseFields != null && derivedTypeFields != null);
+                        if (baseFields == null) {
+                            if (derivedTypeFields != null) {
+                                addError("{0} type has ''fields'' constraint", typeRef);
+                                check_failed = true;
+                            }
+                        } else if (derivedTypeFields != null) {
                             var newFields = new HashSet<String>(derivedTypeFields.keySet());
 
                             for (var entry : baseFields.entrySet()) {
@@ -2112,11 +2111,12 @@ public final class SpecParserRI implements SpecParser {
 
                             }
 
-                            for (var fieldName : newFields) {
-                                if (!inResult
-                                        && !derivedTypeFields.get(fieldName).optional()) {
-                                    addError("{0} type ''{1}'' field must be optional", typeRef, fieldName);
-                                    check_failed = true;
+                            if (!inResult) {
+                                for (var fieldName : newFields) {
+                                    if (!derivedTypeFields.get(fieldName).optional()) {
+                                        addError("{0} type ''{1}'' field must be optional", typeRef, fieldName);
+                                        check_failed = true;
+                                    }
                                 }
                             }
                         }
@@ -2126,27 +2126,22 @@ public final class SpecParserRI implements SpecParser {
                         var baseItems = baseType.items().orElse(null);
                         var derivedItems = derivedType.items().orElse(null);
 
-                        if (baseItems == null && derivedItems == null) {
-                            // pass
-                        } else if (baseItems != null && derivedItems == null) {
-                            // pass
-                        } else if (baseItems == null && derivedItems != null) {
-                            // this is unreachable due to invalida base spec under normal conditions
-                            addError("{0} type has ''items'' constraint", typeRef);
-                            check_failed = true;
-                        } else {
-                            var missingItems = new HashSet<TransitSpec.Value>();
-                            missingItems.addAll(baseItems);
-                            missingItems.removeAll(derivedItems);
+                        // Backward compatibility must fail on load, if enum or
+                        // set has no items.
+                        assert (baseItems != null);
+                        assert (derivedItems != null);
 
-                            if (!missingItems.isEmpty()) {
-                                missingItems.forEach(
-                                        item -> addError("{0} type is missing `items` entry: ''{1}''", typeRef, item));
-                                check_failed = true;
-                            } else if (!baseItems.equals(derivedItems.subList(0, baseItems.size()))) {
-                                addError("{0} interface has different order of ''items''", typeRef);
-                                check_failed = true;
-                            }
+                        var missingItems = new HashSet<TransitSpec.Value>();
+                        missingItems.addAll(baseItems);
+                        missingItems.removeAll(derivedItems);
+
+                        if (!missingItems.isEmpty()) {
+                            missingItems.forEach(
+                                    item -> addError("{0} type is missing `items` entry: ''{1}''", typeRef, item));
+                            check_failed = true;
+                        } else if (!baseItems.equals(derivedItems.subList(0, baseItems.size()))) {
+                            addError("{0} interface has different order of ''items''", typeRef);
+                            check_failed = true;
                         }
                     }
 
@@ -2154,15 +2149,15 @@ public final class SpecParserRI implements SpecParser {
                         var baseElem = baseType.elemtype().orElse(null);
                         var derivedElem = derivedType.elemtype().orElse(null);
 
-                        if (baseElem == null && derivedElem == null) {
-                            // pass
-                        } else if (baseElem != null && derivedElem == null) {
-                            // pass - permissive
-                        } else if (baseElem == null && derivedElem != null) {
-                            addError("{0} type has restrictive ''elemtype''", typeRef);
-                            check_failed = true;
-                        } else if (!checkTypeCompat(derivedElem, baseElem, inResult)) {
-                            check_failed = true;
+                        if (baseElem == null) {
+                            if (derivedElem != null) {
+                                addError("{0} type has restrictive ''elemtype''", typeRef);
+                                check_failed = true;
+                            }
+                        } else if (derivedElem != null) {
+                            if (!checkTypeCompat(derivedElem, baseElem, inResult)) {
+                                check_failed = true;
+                            }
                         }
                     }
 

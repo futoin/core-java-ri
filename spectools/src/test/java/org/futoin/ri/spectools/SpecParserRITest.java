@@ -201,14 +201,14 @@ class SpecParserRITest {
                         }
                     },
                     "throws": ["SomeError", "SomeOtherError"],
-                    "rawupload": true,
                     "maxreqsize": "512B",
                     "maxrspsize": "128K",
                     "seclvl": "SomeLevel",
                     "desc": "Func Desc"
                 },
                 "resultAlias": {
-                    "result": "CustomString"
+                    "result": "CustomString",
+                    "rawupload": true
                 },
                 "rawResultFunc": {
                     "heavy": true,
@@ -316,7 +316,6 @@ class SpecParserRITest {
             assertThat(map.get("customFunc").maxreqsize().get()).isEqualTo(512);
             assertThat(map.get("customFunc").maxrspsize().get()).isEqualTo(128 * 1024);
             assertThat(map.get("customFunc").seclvl().get()).isEqualTo("SomeLevel");
-            assertThat(map.get("customFunc").rawupload()).isTrue();
             assertThat(map.get("customFunc").desc().get()).isEqualTo("Func Desc");
             assertThat(map.get("rawResultFunc").maxrspsize().get()).isEqualTo(2 * 1024 * 1024);
             assertThat(map.get("rawResultFunc").rawupload()).isFalse();
@@ -751,7 +750,7 @@ class SpecParserRITest {
                 "EmptySamples": {
                     "type": "string",
                     "regex": "^[a-z]{1,11}\\\\.[A-Z0-9]{1,11}$",
-                    "samples": []
+                    "samples": [true]
                 },
                 "WrongSamples": {
                     "type": "string",
@@ -781,6 +780,7 @@ class SpecParserRITest {
             "spec:types[T7]: 'items' is not array",
             "spec:types[T7]: Unknown FTN3 type property: 'unknown_key'",
             "spec:types[DupSamples]: duplicate 'samples' item: 'a.A'",
+            "spec:types[EmptySamples]: prop 'samples' item is not string",
             "spec:types[EmptySamples]: 'samples' is empty",
             "spec:types[WrongSamples]: 'samples' is not array",
         });
@@ -883,6 +883,10 @@ class SpecParserRITest {
                 "Tregex": {
                     "type": "TV",
                     "regex": "^$"
+                },
+                "Tsamples": {
+                    "type": "TV",
+                    "samples": ["sample"]
                 }
             }
         }
@@ -898,7 +902,8 @@ class SpecParserRITest {
             "spec:types[Tfields]: type constraints are not allowed on type variation",
             "spec:types[Titems]: type constraints are not allowed on type variation",
             "spec:types[Telemtype]: type constraints are not allowed on type variation",
-            "spec:types[Tregex]: type constraints are not allowed on type variation"
+            "spec:types[Tregex]: type constraints are not allowed on type variation",
+            "spec:types[Tsamples]: type constraints are not allowed on type variation"
         });
         assertNull(ifaceSpec);
     }
@@ -1127,6 +1132,12 @@ class SpecParserRITest {
                     "maxrspsize": "1M",
                     "seclvl": "SomeLevel",
                     "heavy": true
+                },
+                "f3": {
+                    "params": { "f": "string" },
+                    "result": { "r": "string" },
+                    "rawupload": true,
+                    "rawresult": true
                 }
             },
             "requires": [ "MessageSignature", "BiDirectChannel"]
@@ -1158,6 +1169,8 @@ class SpecParserRITest {
             "spec:funcs[f1]: 'data' type can be used only in custom type details",
             "spec:funcs[f1]: 'enum' type can be used only in custom type details",
             "spec:funcs[f1]: 'set' type can be used only in custom type details",
+            "spec:funcs[f3]: prop 'rawupload' cannot be used with 'params'",
+            "spec:funcs[f3]: prop 'rawresult' cannot be used with 'result'",
             "spec: 'data' binary type requires 'BinaryData' constraint",
             "spec: 'minlen'/'maxlen' for 'map' type requires FTN3 rev 1.10 or above",
             "spec: 'data' type requires FTN3 rev 1.9 or above",

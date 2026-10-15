@@ -88,6 +88,9 @@
         "customResult": {
             "result": "CustomInt"
         },
+        "customResultPlain": {
+            "result": "integer"
+        },
         "customAttr": {
             "maxreqsize": "1K",
             "maxrspsize": "1K",

@@ -36,7 +36,7 @@ class SpecToolRICompatTest {
         specTool.addSpecDir(
                 SpecToolRITest.class.getResource("/testrepo/README.txt").toURI());
 
-        parser = new SpecParserRI(specTool.jsonFactory(), specTool);
+        parser = new SpecParserRI(specTool);
     }
 
     @Test
@@ -162,6 +162,7 @@ class SpecToolRICompatTest {
         }
 
         assertThat(outErrors.stream().toArray()).usingRecursiveComparison().isEqualTo(new String[] {
+            "spec:compat[com.example.test:1.1]: missing derived func: 'customResultPlain'",
             "spec:compat[com.example.test:1.1]: missing derived func: 'customAttr'",
             "spec:compat[com.example.test:1.1]: missing derived func: 'customFunc'",
             "spec:compat[com.example.test:1.1]: missing derived func: 'customResult'",
@@ -270,6 +271,9 @@ class SpecToolRICompatTest {
                 "customResult": {
                     "result": "NewInt"
                 },
+                "customResultPlain": {
+                    "result": "integer"
+                },
                 "customAttr": {
                     "maxreqsize": "1K",
                     "maxrspsize": "1K",
@@ -355,6 +359,9 @@ class SpecToolRICompatTest {
                 },
                 "customResult": {
                     "result": "NewInt"
+                },
+                "customResultPlain": {
+                    "result": "integer"
                 },
                 "customAttr": {
                 }
@@ -477,6 +484,9 @@ class SpecToolRICompatTest {
                     "result": {
                         "result_int": "NewInt"
                     }
+                },
+                "customResultPlain": {
+                    "result": "integer"
                 },
                 "customAttr": {
                     "maxreqsize": "512B",
@@ -637,6 +647,9 @@ class SpecToolRICompatTest {
                 "customResult": {
                     "result": "any"
                 },
+                "customResultPlain": {
+                    "result": "integer"
+                },
                 "customAttr": {
                     "maxreqsize": "1K",
                     "maxrspsize": "1K",
@@ -748,6 +761,9 @@ class SpecToolRICompatTest {
                     "elemtype": [ "NewInt", "NewString"],
                     "minlen": 2,
                     "maxlen": 254
+                },
+                "PlainInt": {
+                    "type": "integer"
                 }
             },
             "funcs": {
@@ -784,6 +800,9 @@ class SpecToolRICompatTest {
                 },
                 "customResult": {
                     "result": "NewInt"
+                },
+                "customResultPlain": {
+                    "result": "PlainInt"
                 },
                 "customAttr": {
                     "maxreqsize": "1K",
@@ -868,6 +887,26 @@ class SpecToolRICompatTest {
                 "NewRegexSamples": {
                     "type": "string",
                     "regex": "^[a-z]{1,11}\\\\.[A-Z0-9]{1,11}$",
+                    "samples": [
+                        "a.A",
+                        "afghij.EFGIJ",
+                        "afghij.EFGIJ123",
+                        "abcdefghij.ABCDEFGHIJ",
+                        "abcdefghij.ABCDEFGHIJK"
+                    ]
+                },
+                "NoRegexSamples": {
+                    "type": "string",
+                    "samples": [
+                        "a.A",
+                        "afghij.EFGIJ",
+                        "afghij.EFGIJ123",
+                        "abcdefghij.ABCDEFGHIJ",
+                        "abcdefghij.ABCDEFGHIJK"
+                    ]
+                },
+                "NoRegexSamples": {
+                    "type": "integer",
                     "samples": [
                         "a.A",
                         "afghij.EFGIJ",
