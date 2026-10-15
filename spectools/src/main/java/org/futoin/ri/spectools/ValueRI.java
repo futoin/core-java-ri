@@ -17,6 +17,7 @@
 
 package org.futoin.ri.spectools;
 
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
 import org.futoin.api.ExtError;
@@ -274,6 +275,17 @@ final class ValueRI {
          */
         public String asString() {
             return rawValue;
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        public byte[] asData() {
+            try {
+                return Base64.getUrlDecoder().decode(rawValue);
+            } catch (IllegalArgumentException ex) {
+                return Base64.getDecoder().decode(rawValue);
+            }
         }
     }
 

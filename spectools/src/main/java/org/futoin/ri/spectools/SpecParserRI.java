@@ -1729,12 +1729,6 @@ public final class SpecParserRI implements SpecParser {
         });
 
         // ---
-        if (type_names.contains(IfaceSpec.TYPE_data)
-                && (!spec.requires().isPresent() || !spec.requires().get().contains(IfaceSpec.REQUIRE_BinaryData))) {
-            addError("''data'' binary type requires ''BinaryData'' constraint");
-        }
-
-        // ---
         if (ftn3minor < 10) {
             // type variations support in detailed "fields", "elemtype", "params", and "result"
             // definitions.
@@ -1750,6 +1744,12 @@ public final class SpecParserRI implements SpecParser {
 
             if (state.have_events) {
                 addError("''events'' section requires FTN3 rev 1.10 or above");
+            }
+
+            if (type_names.contains(IfaceSpec.TYPE_data)
+                    && (!spec.requires().isPresent()
+                            || !spec.requires().get().contains(IfaceSpec.REQUIRE_BinaryData))) {
+                addError("''data'' binary type requires ''BinaryData'' constraint before FTN3 rev 1.10");
             }
         }
 

@@ -1180,8 +1180,8 @@ class SpecParserRITest {
             "spec:funcs[f1]: 'set' type can be used only in custom type details",
             "spec:funcs[f3]: prop 'rawupload' cannot be used with 'params'",
             "spec:funcs[f3]: prop 'rawresult' cannot be used with 'result'",
-            "spec: 'data' binary type requires 'BinaryData' constraint",
             "spec: 'minlen'/'maxlen' for 'map' type requires FTN3 rev 1.10 or above",
+            "spec: 'data' binary type requires 'BinaryData' constraint before FTN3 rev 1.10",
             "spec: 'data' type requires FTN3 rev 1.9 or above",
             "spec: 'maxreqsize'/'maxrspsize' requires FTN3 rev 1.8 or above",
             "spec: result type instead of result variables requires FTN3 rev 1.7 or above",
@@ -1255,7 +1255,7 @@ class SpecParserRITest {
         assertFalse(outErrors.isEmpty());
         assertThat(outErrors.stream().toArray()).usingRecursiveComparison().isEqualTo(new String[] {
             "spec:funcs[f1]: 'data' type can be used only in custom type details",
-            "spec: 'data' binary type requires 'BinaryData' constraint",
+            "spec: 'data' binary type requires 'BinaryData' constraint before FTN3 rev 1.10",
             "spec: 'data' type requires FTN3 rev 1.9 or above"
         });
 
@@ -1362,8 +1362,8 @@ class SpecParserRITest {
             "spec:funcs[f1]: 'data' type can be used only in custom type details",
             "spec:funcs[f1]: 'enum' type can be used only in custom type details",
             "spec:funcs[f1]: 'set' type can be used only in custom type details",
-            "spec: 'data' binary type requires 'BinaryData' constraint",
             "spec: 'minlen'/'maxlen' for 'map' type requires FTN3 rev 1.10 or above",
+            "spec: 'data' binary type requires 'BinaryData' constraint before FTN3 rev 1.10",
             "spec: 'data' type requires FTN3 rev 1.9 or above",
             "spec: 'maxreqsize'/'maxrspsize' requires FTN3 rev 1.8 or above",
             "spec: result type instead of result variables requires FTN3 rev 1.7 or above",
@@ -1479,8 +1479,8 @@ class SpecParserRITest {
             "spec:funcs[f1]: 'data' type can be used only in custom type details",
             "spec:funcs[f1]: 'enum' type can be used only in custom type details",
             "spec:funcs[f1]: 'set' type can be used only in custom type details",
-            "spec: 'data' binary type requires 'BinaryData' constraint",
             "spec: 'minlen'/'maxlen' for 'map' type requires FTN3 rev 1.10 or above",
+            "spec: 'data' binary type requires 'BinaryData' constraint before FTN3 rev 1.10",
             "spec: 'data' type requires FTN3 rev 1.9 or above",
             "spec: 'maxreqsize'/'maxrspsize' requires FTN3 rev 1.8 or above",
             "spec: result type instead of result variables requires FTN3 rev 1.7 or above",
@@ -1595,8 +1595,8 @@ class SpecParserRITest {
             "spec:funcs[f1]: 'data' type can be used only in custom type details",
             "spec:funcs[f1]: 'enum' type can be used only in custom type details",
             "spec:funcs[f1]: 'set' type can be used only in custom type details",
-            "spec: 'data' binary type requires 'BinaryData' constraint",
             "spec: 'minlen'/'maxlen' for 'map' type requires FTN3 rev 1.10 or above",
+            "spec: 'data' binary type requires 'BinaryData' constraint before FTN3 rev 1.10",
             "spec: 'data' type requires FTN3 rev 1.9 or above",
             "spec: 'maxreqsize'/'maxrspsize' requires FTN3 rev 1.8 or above",
             "spec: result type instead of result variables requires FTN3 rev 1.7 or above",
@@ -1710,8 +1710,8 @@ class SpecParserRITest {
             "spec:funcs[f1]: 'data' type can be used only in custom type details",
             "spec:funcs[f1]: 'enum' type can be used only in custom type details",
             "spec:funcs[f1]: 'set' type can be used only in custom type details",
-            "spec: 'data' binary type requires 'BinaryData' constraint",
             "spec: 'minlen'/'maxlen' for 'map' type requires FTN3 rev 1.10 or above",
+            "spec: 'data' binary type requires 'BinaryData' constraint before FTN3 rev 1.10",
             "spec: 'data' type requires FTN3 rev 1.9 or above",
             "spec: 'maxreqsize'/'maxrspsize' requires FTN3 rev 1.8 or above",
             "spec: result type instead of result variables requires FTN3 rev 1.7 or above",
@@ -1824,8 +1824,8 @@ class SpecParserRITest {
             "spec:funcs[f1]: 'data' type can be used only in custom type details",
             "spec:funcs[f1]: 'enum' type can be used only in custom type details",
             "spec:funcs[f1]: 'set' type can be used only in custom type details",
-            "spec: 'data' binary type requires 'BinaryData' constraint",
             "spec: 'minlen'/'maxlen' for 'map' type requires FTN3 rev 1.10 or above",
+            "spec: 'data' binary type requires 'BinaryData' constraint before FTN3 rev 1.10",
             "spec: 'data' type requires FTN3 rev 1.9 or above",
             "spec: 'maxreqsize'/'maxrspsize' requires FTN3 rev 1.8 or above",
             "spec: result type instead of result variables requires FTN3 rev 1.7 or above",
@@ -1934,8 +1934,8 @@ class SpecParserRITest {
             "spec:funcs[f1]: 'data' type can be used only in custom type details",
             "spec:funcs[f1]: 'enum' type can be used only in custom type details",
             "spec:funcs[f1]: 'set' type can be used only in custom type details",
-            "spec: 'data' binary type requires 'BinaryData' constraint",
             "spec: 'minlen'/'maxlen' for 'map' type requires FTN3 rev 1.10 or above",
+            "spec: 'data' binary type requires 'BinaryData' constraint before FTN3 rev 1.10",
             "spec: 'data' type requires FTN3 rev 1.9 or above",
             "spec: 'maxreqsize'/'maxrspsize' requires FTN3 rev 1.8 or above",
         });
@@ -2043,8 +2043,8 @@ class SpecParserRITest {
             "spec:funcs[f1]: 'data' type can be used only in custom type details",
             "spec:funcs[f1]: 'enum' type can be used only in custom type details",
             "spec:funcs[f1]: 'set' type can be used only in custom type details",
-            "spec: 'data' binary type requires 'BinaryData' constraint",
             "spec: 'minlen'/'maxlen' for 'map' type requires FTN3 rev 1.10 or above",
+            "spec: 'data' binary type requires 'BinaryData' constraint before FTN3 rev 1.10",
             "spec: 'data' type requires FTN3 rev 1.9 or above",
         });
 
@@ -2167,10 +2167,10 @@ class SpecParserRITest {
             "spec:funcs[f1]: 'data' type can be used only in custom type details",
             "spec:funcs[f1]: 'enum' type can be used only in custom type details",
             "spec:funcs[f1]: 'set' type can be used only in custom type details",
-            "spec: 'data' binary type requires 'BinaryData' constraint",
             "spec: 'minlen'/'maxlen' for 'map' type requires FTN3 rev 1.10 or above",
             "spec: 'samples' type constraint requires FTN3 rev 1.10 or above",
             "spec: 'events' section requires FTN3 rev 1.10 or above",
+            "spec: 'data' binary type requires 'BinaryData' constraint before FTN3 rev 1.10",
         });
 
         assertNull(ifaceSpec);
@@ -2334,7 +2334,6 @@ class SpecParserRITest {
             "spec:funcs[f1]: 'data' type can be used only in custom type details",
             "spec:funcs[f1]: 'enum' type can be used only in custom type details",
             "spec:funcs[f1]: 'set' type can be used only in custom type details",
-            "spec: 'data' binary type requires 'BinaryData' constraint",
         });
 
         assertNull(ifaceSpec);
