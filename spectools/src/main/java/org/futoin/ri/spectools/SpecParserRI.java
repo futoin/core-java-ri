@@ -1966,9 +1966,13 @@ public final class SpecParserRI implements SpecParser {
                         } else if (baseMinLen == null && derivedMinLen != null) {
                             addError("{0} type has ''minlen'' constraint", typeRef);
                             check_failed = true;
-                        } else if (baseMinLen.compareTo(derivedMinLen) < 0) {
-                            addError("{0} type has more restrictive ''minlen''", typeRef);
-                            check_failed = true;
+                        } else {
+                            assert (baseMinLen != null);
+
+                            if (baseMinLen.compareTo(derivedMinLen) < 0) {
+                                addError("{0} type has more restrictive ''minlen''", typeRef);
+                                check_failed = true;
+                            }
                         }
 
                         if (baseMaxLen == null && derivedMaxLen == null) {
@@ -1978,9 +1982,13 @@ public final class SpecParserRI implements SpecParser {
                         } else if (baseMaxLen == null && derivedMaxLen != null) {
                             addError("{0} type has ''maxlen'' constraint", typeRef);
                             check_failed = true;
-                        } else if (baseMaxLen.compareTo(derivedMaxLen) > 0) {
-                            addError("{0} type has more restrictive ''maxlen''", typeRef);
-                            check_failed = true;
+                        } else {
+                            assert (baseMaxLen != null);
+
+                            if (baseMaxLen.compareTo(derivedMaxLen) > 0) {
+                                addError("{0} type has more restrictive ''maxlen''", typeRef);
+                                check_failed = true;
+                            }
                         }
                     }
 
@@ -2016,6 +2024,7 @@ public final class SpecParserRI implements SpecParser {
                             addError("{0} type has ''fields'' constraint", typeRef);
                             check_failed = true;
                         } else {
+                            assert (baseFields != null && derivedTypeFields != null);
                             var newFields = new HashSet<String>(derivedTypeFields.keySet());
 
                             for (var entry : baseFields.entrySet()) {
@@ -2097,10 +2106,8 @@ public final class SpecParserRI implements SpecParser {
                         } else if (baseElem != null && derivedElem == null) {
                             // pass - permissive
                         } else if (baseElem == null && derivedElem != null) {
-                            if (!derivedElem.equals(IfaceSpec.TYPE_any)) {
-                                addError("{0} type has restrictive ''elemtype''", typeRef);
-                                check_failed = true;
-                            }
+                            addError("{0} type has restrictive ''elemtype''", typeRef);
+                            check_failed = true;
                         } else if (!checkTypeCompat(derivedElem, baseElem, inResult)) {
                             check_failed = true;
                         }

@@ -887,7 +887,7 @@ class SpecParserRITest {
         assertThrows(ValidationError.class, () -> {
             parser.parse("""
                     []
-                    """, (errs) -> outErrors.addAll(errs)).orElse(null);
+                    """, (errs) -> outErrors.addAll(errs));
         });
         assertThrows(ValidationError.class, () -> {
             parser.parse("""
@@ -898,7 +898,7 @@ class SpecParserRITest {
                             }
                         }
                     }
-                    """, (errs) -> outErrors.addAll(errs)).orElse(null);
+                    """, (errs) -> outErrors.addAll(errs));
         });
         assertThrows(ValidationError.class, () -> {
             parser.parse("""
@@ -907,7 +907,7 @@ class SpecParserRITest {
                             "f1": []
                         }
                     }
-                    """, (errs) -> outErrors.addAll(errs)).orElse(null);
+                    """, (errs) -> outErrors.addAll(errs));
         });
         assertThrows(ValidationError.class, () -> {
             parser.parse("""
@@ -918,7 +918,7 @@ class SpecParserRITest {
                             }
                         }
                     }
-                    """, (errs) -> outErrors.addAll(errs)).orElse(null);
+                    """, (errs) -> outErrors.addAll(errs));
         });
         assertThrows(ValidationError.class, () -> {
             parser.parse("""
@@ -929,7 +929,7 @@ class SpecParserRITest {
                             }
                         }
                     }
-                    """, (errs) -> outErrors.addAll(errs)).orElse(null);
+                    """, (errs) -> outErrors.addAll(errs));
         });
 
         assertFalse(outErrors.isEmpty());
