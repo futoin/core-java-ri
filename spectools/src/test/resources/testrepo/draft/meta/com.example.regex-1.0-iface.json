@@ -19,7 +19,7 @@
                 "param_one" : "RegexSamples",
                 "param_two" : "RegexSamples"
             },
-            "results": {
+            "result": {
                 "result_one": "RegexSamples",
                 "result_two": "RegexSamples"
             }

@@ -269,7 +269,7 @@ public final record IfaceSpecRI(
      * @param itemName see IfaceSpec.IfaceContext.name()
      * @param itemOrder see IfaceSpec.OrderedItem.itemOrder()
      * @param params see IfaceSpec.OrderedItem.params()
-     * @param results see IfaceSpec.OrderedItem.results()
+     * @param resultVars see IfaceSpec.OrderedItem.resultVars()
      * @param result see IfaceSpec.OrderedItem.result()
      * @param rawupload see IfaceSpec.OrderedItem.rawupload()
      * @param rawresult see IfaceSpec.OrderedItem.rawresult()
@@ -285,7 +285,7 @@ public final record IfaceSpecRI(
             String itemName,
             int itemOrder,
             Optional<Map<String, IfaceSpec.Func.Param>> params,
-            Optional<Map<String, IfaceSpec.Func.Result>> results,
+            Optional<Map<String, IfaceSpec.Func.Result>> resultVars,
             Optional<IfaceSpec.Func.Result> result,
             boolean rawupload,
             boolean rawresult,

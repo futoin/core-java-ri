@@ -758,7 +758,7 @@ public final class SpecParserRI implements SpecParser {
             assertToken(JsonToken.START_OBJECT, "func definition is not object");
 
             Map<String, IfaceSpec.Func.Param> params = null;
-            Map<String, IfaceSpec.Func.Result> results = null;
+            Map<String, IfaceSpec.Func.Result> resultVars = null;
             IfaceSpec.Func.Result result = null;
             boolean rawupload = false;
             boolean rawresult = false;
@@ -836,16 +836,16 @@ public final class SpecParserRI implements SpecParser {
                         }
 
                         break;
-                    case "results":
+                    case "result":
                         if (token == JsonToken.VALUE_STRING) {
                             result = new IfaceSpecRI.Func.Result(
                                     0, new IfaceSpecRI.Type(parser.getString()), Optional.empty());
                         } else if (token == JsonToken.START_OBJECT) {
-                            results = new LinkedHashMap<>();
+                            resultVars = new LinkedHashMap<>();
                             for (var resName = parser.nextName(); resName != null; resName = parser.nextName()) {
                                 token = parser.nextToken();
 
-                                pushContext(MessageFormat.format("results[{0}]", resName));
+                                pushContext(MessageFormat.format("result[{0}]", resName));
 
                                 if (!paramRe.matcher(resName).matches()) {
                                     addError("invalid result name: ''{0}''", resName);
@@ -876,10 +876,10 @@ public final class SpecParserRI implements SpecParser {
                                 }
 
                                 if (resType != null) {
-                                    results.put(
+                                    resultVars.put(
                                             resName,
                                             new IfaceSpecRI.Func.Result(
-                                                    results.size(), resType, Optional.ofNullable(resDesc)));
+                                                    resultVars.size(), resType, Optional.ofNullable(resDesc)));
                                 } else {
                                     addError("result type is undefined");
                                 }
@@ -889,9 +889,9 @@ public final class SpecParserRI implements SpecParser {
                             addError("prop ''{0}'' has invalid format", funcProp);
                         }
 
-                        if (results != null && results.isEmpty()) {
+                        if (resultVars != null && resultVars.isEmpty()) {
                             addError("prop ''{0}'' is empty", funcProp);
-                            results = null;
+                            resultVars = null;
                         }
                         break;
                     case "throws":
@@ -949,7 +949,7 @@ public final class SpecParserRI implements SpecParser {
                             funcName,
                             funcs.size(),
                             Optional.ofNullable(params),
-                            Optional.ofNullable(results),
+                            Optional.ofNullable(resultVars),
                             Optional.ofNullable(result),
                             rawupload,
                             rawresult,
@@ -1204,7 +1204,7 @@ public final class SpecParserRI implements SpecParser {
             pushContext(MessageFormat.format("funcs[{0}]", funcName));
 
             var params = funcDef.params();
-            var results = funcDef.results();
+            var resultVars = funcDef.resultVars();
             var result = funcDef.result();
             var throwsList = funcDef.throwsList();
 
@@ -1222,15 +1222,15 @@ public final class SpecParserRI implements SpecParser {
                 params = Optional.of(Collections.unmodifiableMap(paramsMap));
             }
 
-            if (results.isPresent()) {
-                var resultsMap = results.get();
+            if (resultVars.isPresent()) {
+                var resultsMap = resultVars.get();
                 resultsMap.forEach((resName, resDef) -> {
                     resultsMap.put(
                             resName,
                             new IfaceSpecRI.Func.Result(
                                     resDef.itemOrder(), hydrateTypeRef(spec, resDef.type()), resDef.desc()));
                 });
-                results = Optional.of(Collections.unmodifiableMap(resultsMap));
+                resultVars = Optional.of(Collections.unmodifiableMap(resultsMap));
             }
 
             if (result.isPresent()) {
@@ -1253,7 +1253,7 @@ public final class SpecParserRI implements SpecParser {
                             funcName,
                             funcDef.itemOrder(),
                             params,
-                            results,
+                            resultVars,
                             result,
                             funcDef.rawupload(),
                             funcDef.rawresult(),
@@ -1647,8 +1647,8 @@ public final class SpecParserRI implements SpecParser {
                         inspect_type.accept(paramDef.type());
                     });
                 });
-                funcDef.results().ifPresent(results -> {
-                    results.forEach((resName, resDef) -> {
+                funcDef.resultVars().ifPresent(resultVars -> {
+                    resultVars.forEach((resName, resDef) -> {
                         inspect_type.accept(resDef.type());
                     });
                 });
@@ -1676,7 +1676,7 @@ public final class SpecParserRI implements SpecParser {
 
         // ---
         if (ftn3minor < 10) {
-            // type variations support in detailed "fields", "elemtype", "params", and "results"
+            // type variations support in detailed "fields", "elemtype", "params", and "result"
             // definitions.
             // NOTE: skip validation, it is not reflected in object tree properly
 
@@ -2304,18 +2304,18 @@ public final class SpecParserRI implements SpecParser {
                 });
             });
 
-            baseFunc.results().ifPresent((baseResults) -> {
-                var results = funcDef.results().orElse(null);
+            baseFunc.resultVars().ifPresent((baseResults) -> {
+                var resultVars = funcDef.resultVars().orElse(null);
 
-                if (results == null) {
-                    addError("''results'' variables are missing in the derived specs");
+                if (resultVars == null) {
+                    addError("''result'' variables are missing in the derived specs");
                     return;
                 }
 
                 baseResults.forEach((resultName, baseResultDef) -> {
-                    pushContext(MessageFormat.format("results[{0}]", resultName));
+                    pushContext(MessageFormat.format("result[{0}]", resultName));
 
-                    var resultDef = results.get(resultName);
+                    var resultDef = resultVars.get(resultName);
 
                     if (resultDef == null) {
                         addError("missing derived result variable");
@@ -2338,9 +2338,9 @@ public final class SpecParserRI implements SpecParser {
                 var resultDef = funcDef.result().orElse(null);
 
                 if (resultDef == null) {
-                    addError("''results'' value is missing in the derived specs");
+                    addError("''result'' value is missing in the derived specs");
                 } else {
-                    pushContext("results");
+                    pushContext("result");
 
                     // Reverse order check!
                     checkTypeCompat(baseResultDef.type(), resultDef.type(), true);

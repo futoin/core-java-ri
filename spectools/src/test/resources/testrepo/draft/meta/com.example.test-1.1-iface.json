@@ -74,7 +74,7 @@
                     "default": null
                 }
             },
-            "results": {
+            "result": {
                 "result_plain_str": "string",
                 "result_int": "CustomInt",
                 "result_string": "CustomString",
@@ -86,7 +86,7 @@
             }
         },
         "customResult": {
-            "results": "CustomInt"
+            "result": "CustomInt"
         },
         "customAttr": {
             "maxreqsize": "1K",

@@ -255,7 +255,7 @@ class SpecToolRICompatTest {
                             "default": "none"
                         }
                     },
-                    "results": {
+                    "result": {
                         "result_plain_str": "string",
                         "result_int": "NewInt",
                         "result_string": "NewString",
@@ -268,7 +268,7 @@ class SpecToolRICompatTest {
                     }
                 },
                 "customResult": {
-                    "results": "NewInt"
+                    "result": "NewInt"
                 },
                 "customAttr": {
                     "maxreqsize": "1K",
@@ -354,7 +354,7 @@ class SpecToolRICompatTest {
                 "customFunc": {
                 },
                 "customResult": {
-                    "results": "NewInt"
+                    "result": "NewInt"
                 },
                 "customAttr": {
                 }
@@ -370,7 +370,7 @@ class SpecToolRICompatTest {
 
         assertThat(outErrors.stream().toArray()).usingRecursiveComparison().isEqualTo(new String[] {
             "spec:compat[com.example.test:1.1]:funcs[customFunc]: 'params' is missing in the derived specs",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]: 'results' variables are missing in the derived specs",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]: 'result' variables are missing in the derived specs",
             "spec:compat[com.example.test:1.1]:funcs[customAttr]: 'maxreqsize' is missing in derived",
             "spec:compat[com.example.test:1.1]:funcs[customAttr]: 'maxrspsize' is missing in derived",
             "spec:compat[com.example.test:1.1]:funcs[customAttr]: 'rawupload' mismatch",
@@ -462,7 +462,7 @@ class SpecToolRICompatTest {
                             "default": "none"
                         }
                     },
-                    "results": {
+                    "result": {
                         "result_other": "string",
                         "result_string": "any",
                         "result_int": "NewInt",
@@ -474,7 +474,7 @@ class SpecToolRICompatTest {
                     }
                 },
                 "customResult": {
-                    "results": {
+                    "result": {
                         "result_int": "NewInt"
                     }
                 },
@@ -499,14 +499,14 @@ class SpecToolRICompatTest {
             "spec:compat[com.example.test:1.1]:funcs[customFunc]:params[param_string]: item order mismatch: '1' != '2'",
             "spec:compat[com.example.test:1.1]:funcs[customFunc]:params[param_new_items]: param ust have default value",
             "spec:compat[com.example.test:1.1]:funcs[customFunc]: param 'param_other' must have default value",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:results[result_plain_str]: missing derived result variable",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:results[result_int]: item order mismatch: '2' != '1'",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:results[result_string]: item order mismatch: '1' != '2'",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:results[result_string]: not compatible base type",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:results[result_array]: missing derived result variable",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:results[result_elem_map]: item order mismatch: '5' != '6'",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:results[result_new_items]: item order mismatch: '6' != '7'",
-            "spec:compat[com.example.test:1.1]:funcs[customResult]: 'results' value is missing in the derived specs",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_plain_str]: missing derived result variable",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_int]: item order mismatch: '2' != '1'",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_string]: item order mismatch: '1' != '2'",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_string]: not compatible base type",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_array]: missing derived result variable",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_elem_map]: item order mismatch: '5' != '6'",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_new_items]: item order mismatch: '6' != '7'",
+            "spec:compat[com.example.test:1.1]:funcs[customResult]: 'result' value is missing in the derived specs",
             "spec:compat[com.example.test:1.1]:funcs[customAttr]: 'maxreqsize' is smaller in derived",
             "spec:compat[com.example.test:1.1]:funcs[customAttr]: 'maxrspsize' is larger in derived",
             "spec:compat[com.example.test:1.1]:funcs[customAttr]: 'rawupload' mismatch",
@@ -622,7 +622,7 @@ class SpecToolRICompatTest {
                             "default": "none"
                         }
                     },
-                    "results": {
+                    "result": {
                         "result_plain_str": "string",
                         "result_int": "NewInt",
                         "result_string": "NewString",
@@ -635,7 +635,7 @@ class SpecToolRICompatTest {
                     }
                 },
                 "customResult": {
-                    "results": "any"
+                    "result": "any"
                 },
                 "customAttr": {
                     "maxreqsize": "1K",
@@ -655,35 +655,35 @@ class SpecToolRICompatTest {
         }
 
         assertThat(outErrors.stream().toArray()).usingRecursiveComparison().isEqualTo(new String[] {
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:results[result_int]: original type has 'min' constraint",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:results[result_int]: original type has 'max' constraint",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:results[result_int]: not compatible base type",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:results[result_string]: original type has 'minlen' constraint",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:results[result_string]: original type has 'maxlen' constraint",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:results[result_string]: original type has 'regex' constraint",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:results[result_string]: not compatible base type",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:results[result_data]: original type has 'minlen' constraint",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:results[result_data]: original type has 'maxlen' constraint",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:results[result_data]: not compatible base type",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:results[result_map]: original type has 'min' constraint",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:results[result_map]: original type has 'max' constraint",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:results[result_map]: not compatible base type",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:results[result_map]: original type has 'min' constraint",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:results[result_map]: original type has 'max' constraint",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:results[result_map]: not compatible base type",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:results[result_map]: original type has 'min' constraint",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:results[result_map]: original type has 'max' constraint",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:results[result_map]: not compatible base type",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:results[result_map]: not compatible base type",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:results[result_array]: original type has 'min' constraint",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:results[result_array]: original type has 'max' constraint",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:results[result_array]: not compatible base type",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:results[result_array]: not compatible base type",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:results[result_elem_map]: original type has 'min' constraint",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:results[result_elem_map]: original type has 'max' constraint",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:results[result_elem_map]: not compatible base type",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:results[result_elem_map]: not compatible base type",
-            "spec:compat[com.example.test:1.1]:funcs[customResult]:results: not compatible base type",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_int]: original type has 'min' constraint",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_int]: original type has 'max' constraint",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_int]: not compatible base type",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_string]: original type has 'minlen' constraint",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_string]: original type has 'maxlen' constraint",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_string]: original type has 'regex' constraint",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_string]: not compatible base type",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_data]: original type has 'minlen' constraint",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_data]: original type has 'maxlen' constraint",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_data]: not compatible base type",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_map]: original type has 'min' constraint",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_map]: original type has 'max' constraint",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_map]: not compatible base type",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_map]: original type has 'min' constraint",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_map]: original type has 'max' constraint",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_map]: not compatible base type",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_map]: original type has 'min' constraint",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_map]: original type has 'max' constraint",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_map]: not compatible base type",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_map]: not compatible base type",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_array]: original type has 'min' constraint",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_array]: original type has 'max' constraint",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_array]: not compatible base type",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_array]: not compatible base type",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_elem_map]: original type has 'min' constraint",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_elem_map]: original type has 'max' constraint",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_elem_map]: not compatible base type",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_elem_map]: not compatible base type",
+            "spec:compat[com.example.test:1.1]:funcs[customResult]:result: not compatible base type",
         });
         assertFalse(check);
         assertNotNull(ifaceSpec);
@@ -770,7 +770,7 @@ class SpecToolRICompatTest {
                             "default": "none"
                         }
                     },
-                    "results": {
+                    "result": {
                         "result_plain_str": "string",
                         "result_int": "NewInt",
                         "result_string": "NewString",
@@ -783,7 +783,7 @@ class SpecToolRICompatTest {
                     }
                 },
                 "customResult": {
-                    "results": "NewInt"
+                    "result": "NewInt"
                 },
                 "customAttr": {
                     "maxreqsize": "1K",
@@ -842,12 +842,12 @@ class SpecToolRICompatTest {
             "spec:compat[com.example.test:1.1]:funcs[customFunc]:params[param_array]: not compatible base type",
             "spec:compat[com.example.test:1.1]:funcs[customFunc]:params[param_new_items]: derived interface has different order of 'items'",
             "spec:compat[com.example.test:1.1]:funcs[customFunc]:params[param_new_items]: not compatible base type",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:results[result_map]: original type has 'fields' constraint",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:results[result_map]: not compatible base type",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:results[result_elem_map]: original type has restrictive 'elemtype'",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:results[result_elem_map]: not compatible base type",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:results[result_new_items]: original type is missing `items` entry: 'StringValue[rawValue=NewKey]'",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:results[result_new_items]: not compatible base type",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_map]: original type has 'fields' constraint",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_map]: not compatible base type",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_elem_map]: original type has restrictive 'elemtype'",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_elem_map]: not compatible base type",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_new_items]: original type is missing `items` entry: 'StringValue[rawValue=NewKey]'",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_new_items]: not compatible base type",
         });
         assertFalse(check);
         assertNotNull(ifaceSpec);
@@ -883,7 +883,7 @@ class SpecToolRICompatTest {
                         "param_one" : "RegexSamples",
                         "param_two" : "NewRegexSamples"
                     },
-                    "results": {
+                    "result": {
                         "result_one": "RegexSamples",
                         "result_two": "NewRegexSamples"
                     }
@@ -899,9 +899,9 @@ class SpecToolRICompatTest {
         }
 
         assertThat(outErrors.stream().toArray()).usingRecursiveComparison().isEqualTo(new String[] {
-            "spec:compat[com.example.regex:1.0]:funcs[regexFunc]:results[result_two]: base 'samples' failed matching derived ``regex` for: 'afghij.EFGIJ123'",
-            "spec:compat[com.example.regex:1.0]:funcs[regexFunc]:results[result_two]: base 'samples' failed matching derived ``regex` for: 'abcdefghij.ABCDEFGHIJK'",
-            "spec:compat[com.example.regex:1.0]:funcs[regexFunc]:results[result_two]: not compatible base type",
+            "spec:compat[com.example.regex:1.0]:funcs[regexFunc]:result[result_two]: base 'samples' failed matching derived ``regex` for: 'afghij.EFGIJ123'",
+            "spec:compat[com.example.regex:1.0]:funcs[regexFunc]:result[result_two]: base 'samples' failed matching derived ``regex` for: 'abcdefghij.ABCDEFGHIJK'",
+            "spec:compat[com.example.regex:1.0]:funcs[regexFunc]:result[result_two]: not compatible base type",
         });
         assertFalse(check);
         assertNull(ifaceSpec);

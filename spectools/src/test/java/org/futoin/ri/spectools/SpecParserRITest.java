@@ -189,7 +189,7 @@ class SpecParserRITest {
                             "default": [ 123, "Some Value", { "some_key": true }]
                         }
                     },
-                    "results": {
+                    "result": {
                         "res_alias": "CustomAlias",
                         "res_detail": {
                             "type": "CustomString",
@@ -208,7 +208,7 @@ class SpecParserRITest {
                     "desc": "Func Desc"
                 },
                 "resultAlias": {
-                    "results": "CustomString"
+                    "result": "CustomString"
                 },
                 "rawResultFunc": {
                     "heavy": true,
@@ -365,14 +365,14 @@ class SpecParserRITest {
             ifaceSpec.funcs().get().get("customFunc").params().get().put("fail", null);
         });
         assertThrows(UnsupportedOperationException.class, () -> {
-            ifaceSpec.funcs().get().get("customFunc").results().get().put("fail", null);
+            ifaceSpec.funcs().get().get("customFunc").resultVars().get().put("fail", null);
         });
         assertThrows(UnsupportedOperationException.class, () -> {
             ifaceSpec
                     .funcs()
                     .get()
                     .get("customFunc")
-                    .results()
+                    .resultVars()
                     .get()
                     .get("res_variant")
                     .type()
@@ -779,10 +779,10 @@ class SpecParserRITest {
                             "unknown_key": true
                         }
                     },
-                    "results": 123
+                    "result": 123
                 },
                 "f2": {
-                    "results": {
+                    "result": {
                         "R1": "integer",
                         "r2": {
                             "unknown_key": true
@@ -794,7 +794,7 @@ class SpecParserRITest {
                     "throws": [123]
                 },
                 "f3": {
-                    "results": {},
+                    "result": {},
                     "throws": ["Error", "Error"]
                 }
             }
@@ -808,13 +808,13 @@ class SpecParserRITest {
             "spec:funcs[F1]:params[P1]: unknown FTN3 func param property: 'unknown_key'",
             "spec:funcs[F1]:params[P1]: param type is undefined",
             "spec:funcs[F1]: prop 'params' is empty",
-            "spec:funcs[F1]: prop 'results' has invalid format",
-            "spec:funcs[f2]:results[R1]: invalid result name: 'R1'",
-            "spec:funcs[f2]:results[r2]: unknown FTN3 func result property: 'unknown_key'",
-            "spec:funcs[f2]:results[r2]: result type is undefined",
+            "spec:funcs[F1]: prop 'result' has invalid format",
+            "spec:funcs[f2]:result[R1]: invalid result name: 'R1'",
+            "spec:funcs[f2]:result[r2]: unknown FTN3 func result property: 'unknown_key'",
+            "spec:funcs[f2]:result[r2]: result type is undefined",
             "spec:funcs[f2]: prop 'throws' item is not string",
             "spec:funcs[f2]: prop 'throws' is empty",
-            "spec:funcs[f3]: prop 'results' is empty",
+            "spec:funcs[f3]: prop 'result' is empty",
             "spec:funcs[f3]: duplicate 'throws' item: 'Error'"
         });
         assertNull(ifaceSpec);
@@ -1101,7 +1101,7 @@ class SpecParserRITest {
                     "maxreqsize": "1M"
                 },
                 "f2": {
-                    "results": "integer",
+                    "result": "integer",
                     "maxrspsize": "1M",
                     "seclvl": "SomeLevel",
                     "heavy": true
@@ -1169,7 +1169,7 @@ class SpecParserRITest {
             "inherit": "com.example.import1:1.999",
             "funcs": {
                 "f1": {
-                    "results": {
+                    "result": {
                         "i": {
                             "type": "integer"
                         }
@@ -1198,7 +1198,7 @@ class SpecParserRITest {
             "version": "1.23",
             "funcs": {
                 "f1": {
-                    "results": {
+                    "result": {
                         "i": {
                             "type": "data"
                         }
@@ -1291,7 +1291,7 @@ class SpecParserRITest {
                     "maxreqsize": "1M"
                 },
                 "f2": {
-                    "results": "integer",
+                    "result": "integer",
                     "maxrspsize": "1M",
                     "seclvl": "SomeLevel",
                     "heavy": true
@@ -1408,7 +1408,7 @@ class SpecParserRITest {
                     "maxreqsize": "1M"
                 },
                 "f2": {
-                    "results": "integer",
+                    "result": "integer",
                     "maxrspsize": "1M",
                     "seclvl": "SomeLevel",
                     "heavy": true
@@ -1524,7 +1524,7 @@ class SpecParserRITest {
                     "maxreqsize": "1M"
                 },
                 "f2": {
-                    "results": "integer",
+                    "result": "integer",
                     "maxrspsize": "1M",
                     "seclvl": "SomeLevel",
                     "heavy": true
@@ -1639,7 +1639,7 @@ class SpecParserRITest {
                     "maxreqsize": "1M"
                 },
                 "f2": {
-                    "results": "integer",
+                    "result": "integer",
                     "maxrspsize": "1M",
                     "seclvl": "SomeLevel",
                     "heavy": true
@@ -1753,7 +1753,7 @@ class SpecParserRITest {
                     "maxreqsize": "1M"
                 },
                 "f2": {
-                    "results": "integer",
+                    "result": "integer",
                     "maxrspsize": "1M",
                     "seclvl": "SomeLevel",
                     "heavy": true
@@ -1863,7 +1863,7 @@ class SpecParserRITest {
                     "maxreqsize": "1M"
                 },
                 "f2": {
-                    "results": "integer",
+                    "result": "integer",
                     "maxrspsize": "1M",
                     "seclvl": "SomeLevel",
                     "heavy": true
@@ -1972,7 +1972,7 @@ class SpecParserRITest {
                     "maxreqsize": "1M"
                 },
                 "f2": {
-                    "results": "integer",
+                    "result": "integer",
                     "maxrspsize": "1M",
                     "seclvl": "SomeLevel",
                     "heavy": true
@@ -2089,7 +2089,7 @@ class SpecParserRITest {
                     "maxreqsize": "1M"
                 },
                 "f2": {
-                    "results": "integer",
+                    "result": "integer",
                     "maxrspsize": "1M",
                     "seclvl": "SomeLevel",
                     "heavy": true
@@ -2224,7 +2224,7 @@ class SpecParserRITest {
                     "maxreqsize": "1M"
                 },
                 "f2": {
-                    "results": "integer",
+                    "result": "integer",
                     "maxrspsize": "1M",
                     "seclvl": "SomeLevel",
                     "heavy": true
