@@ -38,7 +38,6 @@ import java.util.regex.Pattern;
 import org.futoin.api.spec.IfaceSpec;
 import org.futoin.api.spec.SpecTool;
 import tools.jackson.core.json.JsonFactory;
-import tools.jackson.core.util.JsonRecyclerPools;
 
 /**
  * SpecTool reference implementation for Java technology
@@ -122,9 +121,7 @@ public final class SpecToolRI implements SpecTool {
     private final ConcurrentHashMap<String, SchemeProvider> schemeProviders_ = new ConcurrentHashMap<>();
 
     /** Foreign JSON helpers */
-    private final JsonFactory jsonFactory_ = JsonFactory.builder()
-            .recyclerPool(JsonRecyclerPools.nonRecyclingPool())
-            .build();
+    private final JsonFactory jsonFactory_ = SpecParserRI.createJsonFactory();
 
     /**
      * Package utility access
@@ -251,8 +248,9 @@ public final class SpecToolRI implements SpecTool {
      * Add "http" and "https" scheme provider with custom HttpClient.
      *
      * @param httpClient custom client instace.
+     * @hidden
      */
-    public void addHttpProvider(final HttpClient httpClient) {
+    void addHttpProvider(final HttpClient httpClient) {
         SchemeProvider prov = (URI uri) -> {
             var req = HttpRequest.newBuilder()
                     .GET()

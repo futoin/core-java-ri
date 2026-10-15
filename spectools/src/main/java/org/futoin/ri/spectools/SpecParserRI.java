@@ -39,6 +39,7 @@ import tools.jackson.core.JsonParser;
 import tools.jackson.core.JsonToken;
 import tools.jackson.core.ObjectReadContext;
 import tools.jackson.core.json.JsonFactory;
+import tools.jackson.core.util.JsonRecyclerPools;
 
 /**
  * Standalone spec parser and builder
@@ -84,11 +85,31 @@ public final class SpecParserRI implements SpecParser {
     private JsonToken token;
 
     /**
+     * Create JsonFactory for internal use
+     * @return configured JSON factory
+     * @hidden
+     */
+    static JsonFactory createJsonFactory() {
+        return JsonFactory.builder()
+                .recyclerPool(JsonRecyclerPools.nonRecyclingPool())
+                .build();
+    }
+
+    /**
+     * Create a standalone specs parser. The instance can be re-used.
+     * @param loader callback for dependency loading
+     */
+    public SpecParserRI(Loader loader) {
+        this(createJsonFactory(), loader);
+    }
+
+    /**
      * Create a standalone specs parser. The instance can be re-used.
      * @param jsonFactory reusable instance
      * @param loader callback for dependency loading
+     * @hidden
      */
-    public SpecParserRI(JsonFactory jsonFactory, Loader loader) {
+    SpecParserRI(JsonFactory jsonFactory, Loader loader) {
         this.jsonFactory = jsonFactory;
         this.loader = loader;
     }

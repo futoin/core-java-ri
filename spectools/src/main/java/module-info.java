@@ -20,6 +20,9 @@ module org.futoin.ri.spectools {
     exports org.futoin.ri.spectools;
 
     requires transitive org.futoin.api;
+    requires tools.jackson.core;
+    requires java.net.http;
+    requires java.logging;
 
     provides org.futoin.api.spec.SpecTool with
             org.futoin.ri.spectools.SpecToolRI;
