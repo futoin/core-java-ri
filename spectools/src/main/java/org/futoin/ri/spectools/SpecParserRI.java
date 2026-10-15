@@ -171,9 +171,10 @@ public final class SpecParserRI implements SpecParser {
                             parser.skipChildren();
                         }
                         break;
+                    case "events":
                     case "funcs":
                         if (checkToken(JsonToken.START_OBJECT, "''{0}'' is not object", section)) {
-                            funcs = parseFuncs();
+                            funcs = parseFuncs(funcs, section.equals("events"));
                         } else {
                             parser.skipChildren();
                         }
@@ -741,15 +742,22 @@ public final class SpecParserRI implements SpecParser {
 
     /**
      * Parse "funcs" section.
+     *
+     * @param funcs the previous value of funcs.
+     * @param isEvent if it is "events" or "funcs" section.
      * @return parsed funcs
      */
-    private Map<String, IfaceSpec.Func> parseFuncs() {
-        var funcs = new LinkedHashMap<String, IfaceSpec.Func>();
+    private Map<String, IfaceSpec.Func> parseFuncs(Map<String, IfaceSpec.Func> funcs, boolean isEvent) {
+        if (funcs == null) {
+            funcs = new LinkedHashMap<String, IfaceSpec.Func>();
+        }
+
+        var scope = isEvent ? "events" : "funcs";
 
         for (var funcName = parser.nextName(); funcName != null; funcName = parser.nextName()) {
             token = parser.nextToken();
 
-            pushContext(MessageFormat.format("funcs[{0}]", funcName));
+            pushContext(MessageFormat.format("{0}[{1}]", scope, funcName));
 
             if (!funcRe.matcher(funcName).matches()) {
                 addError("invalid func name: ''{0}''", funcName);
@@ -942,6 +950,11 @@ public final class SpecParserRI implements SpecParser {
 
             popContext();
 
+            if (funcs.containsKey(funcName)) {
+                addError("function or event ''{0}'' already exists", funcName);
+                continue;
+            }
+
             funcs.put(
                     funcName,
                     new IfaceSpecRI.Func(
@@ -958,7 +971,8 @@ public final class SpecParserRI implements SpecParser {
                             Optional.ofNullable(maxreqsize),
                             Optional.ofNullable(maxrspsize),
                             Optional.ofNullable(seclvl),
-                            Optional.ofNullable(desc)));
+                            Optional.ofNullable(desc),
+                            isEvent));
         }
 
         if (funcs.isEmpty()) {
@@ -996,6 +1010,16 @@ public final class SpecParserRI implements SpecParser {
      */
     private void pushContext(String part) {
         context.addLast(part);
+    }
+
+    /**
+     * Push function or event context
+     * @param funcDef function or event definition.
+     */
+    private void pushFuncContext(IfaceSpec.Func funcDef) {
+        var funcName = funcDef.itemName();
+        var scope = funcDef.isEvent() ? "events" : "funcs";
+        pushContext(MessageFormat.format("{0}[{1}]", scope, funcName));
     }
 
     /**
@@ -1201,7 +1225,7 @@ public final class SpecParserRI implements SpecParser {
      */
     private void hydrateFuncs(IfaceSpec spec, Map<String, IfaceSpec.Func> funcs) {
         funcs.forEach((funcName, funcDef) -> {
-            pushContext(MessageFormat.format("funcs[{0}]", funcName));
+            pushFuncContext(funcDef);
 
             var params = funcDef.params();
             var resultVars = funcDef.resultVars();
@@ -1262,7 +1286,8 @@ public final class SpecParserRI implements SpecParser {
                             funcDef.maxreqsize(),
                             funcDef.maxrspsize(),
                             funcDef.seclvl(),
-                            funcDef.desc()));
+                            funcDef.desc(),
+                            funcDef.isEvent()));
         });
     }
 
@@ -1358,6 +1383,7 @@ public final class SpecParserRI implements SpecParser {
             boolean have_map_minmaxlen = false;
             boolean have_seclvl = false;
             boolean have_heavy = false;
+            boolean have_events = false;
         };
         Consumer<String> inspect_type_name = (typeName) -> {
             type_names.add(typeName);
@@ -1637,7 +1663,7 @@ public final class SpecParserRI implements SpecParser {
         });
         spec.funcs().ifPresent(funcs -> {
             funcs.forEach((funcName, funcDef) -> {
-                pushContext(MessageFormat.format("funcs[{0}]", funcName));
+                pushFuncContext(funcDef);
 
                 if (funcDef.maxreqsize().isPresent() || funcDef.maxrspsize().isPresent()) {
                     state.have_maxreqrspsize = true;
@@ -1663,6 +1689,29 @@ public final class SpecParserRI implements SpecParser {
                 if (funcDef.heavy()) {
                     state.have_heavy = true;
                 }
+                if (funcDef.isEvent()) {
+                    state.have_events = true;
+
+                    if (funcDef.resultVars().isPresent() || funcDef.result().isPresent()) {
+                        addError("prop ''result'' is not allowed for events");
+                    }
+
+                    if (funcDef.rawupload()) {
+                        addError("prop ''rawupload'' is not allowed for events");
+                    }
+
+                    if (funcDef.rawresult()) {
+                        addError("prop ''rawresult'' is not allowed for events");
+                    }
+
+                    if (funcDef.throwsList().isPresent()) {
+                        addError("prop ''throws'' is not allowed for events");
+                    }
+
+                    if (funcDef.maxrspsize().isPresent()) {
+                        addError("prop ''maxrspsize'' is not allowed for events");
+                    }
+                }
 
                 popContext();
             });
@@ -1686,6 +1735,10 @@ public final class SpecParserRI implements SpecParser {
 
             if (state.have_string_samples) {
                 addError("''samples'' type constraint requires FTN3 rev 1.10 or above");
+            }
+
+            if (state.have_events) {
+                addError("''events'' section requires FTN3 rev 1.10 or above");
             }
         }
 
@@ -2253,7 +2306,7 @@ public final class SpecParserRI implements SpecParser {
                 return;
             }
 
-            pushContext(MessageFormat.format("funcs[{0}]", funcName));
+            pushFuncContext(funcDef);
 
             baseFunc.params().ifPresent((baseParams) -> {
                 var params = funcDef.params().orElse(null);
@@ -2388,6 +2441,10 @@ public final class SpecParserRI implements SpecParser {
                     addError("''seclvl'' mismatch in derived: ''{0}'' != ''{1}''", baseSeclvl, seclvl.get());
                 }
             });
+
+            if (baseFunc.isEvent() && !funcDef.isEvent()) {
+                addError("the original function is in ''events'' section");
+            }
 
             popContext();
         });

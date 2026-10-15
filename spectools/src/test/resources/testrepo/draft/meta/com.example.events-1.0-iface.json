@@ -1,0 +1,20 @@
+{
+    "iface": "com.example.events",
+    "version": "1.0",
+    "ftn3rev": "1.10",
+    "events": {
+        "evt": {
+            "params": {
+                "p": "string"
+            },
+            "maxreqsize": "1M",
+            "seclvl": "SomeLevel",
+            "heavy": true
+        },
+        "evt2": {
+            "params": {
+                "p": "string"
+            }
+        }
+    }
+}

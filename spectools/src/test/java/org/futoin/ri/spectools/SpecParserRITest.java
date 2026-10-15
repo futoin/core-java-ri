@@ -608,6 +608,28 @@ class SpecParserRITest {
     }
 
     @Test
+    void duplicateEventFunc() {
+        var outErrors = new ArrayList<String>();
+        var ifaceSpec = parser.parse("""
+        {
+            "iface": "com.example.test",
+            "version": "1.23",
+            "ftn3rev": "1.10",
+            "events": {
+                "e1": {}
+            },
+            "funcs": {
+                "e1": {}
+            }
+        }
+        """, (errs) -> outErrors.addAll(errs)).orElse(null);
+
+        assertFalse(outErrors.isEmpty());
+        assertEquals("spec: function or event 'e1' already exists", outErrors.get(0));
+        assertNull(ifaceSpec);
+    }
+
+    @Test
     void unknownKey() {
         var outErrors = new ArrayList<String>();
         var ifaceSpec = parser.parse("""
@@ -2078,6 +2100,13 @@ class SpecParserRITest {
                     ]
                 }
             },
+            "events": {
+                "e1": {
+                    "params": {
+                        "e_any": "any"
+                    }
+                }
+            },
             "funcs": {
                 "f1": {
                     "params": {
@@ -2119,6 +2148,7 @@ class SpecParserRITest {
             "spec: 'data' binary type requires 'BinaryData' constraint",
             "spec: 'minlen'/'maxlen' for 'map' type requires FTN3 rev 1.10 or above",
             "spec: 'samples' type constraint requires FTN3 rev 1.10 or above",
+            "spec: 'events' section requires FTN3 rev 1.10 or above",
         });
 
         assertNull(ifaceSpec);
@@ -2213,6 +2243,24 @@ class SpecParserRITest {
                     ]
                 }
             },
+            "events": {
+                "e1": {
+                    "params": {
+                        "e_any": "any"
+                    },
+                    "result": "integer",
+                    "rawupload": true,
+                    "rawresult": true,
+                    "maxreqsize": "1M",
+                    "maxrspsize": "1M",
+                    "seclvl": "SomeLevel",
+                    "heavy": true,
+                    "throws": ["SomeError"]
+                },
+                "e2": {
+                    "result": { "r": "integer" }
+                }
+            },
             "funcs": {
                 "f1": {
                     "params": {
@@ -2253,6 +2301,14 @@ class SpecParserRITest {
             // "spec:types[T11]: 'map' requires 'fields' or 'elemtype'",
             "spec:types[T17]: 'samples' matching failed for: 'afghij.EFGIJ123'",
             "spec:types[T17]: 'samples' matching failed for: 'abcdefghij.ABCDEFGHIJK'",
+            "spec:events[e1]: prop 'rawupload' cannot be used with 'params'",
+            "spec:events[e1]: prop 'rawresult' cannot be used with 'result'",
+            "spec:events[e1]: prop 'result' is not allowed for events",
+            "spec:events[e1]: prop 'rawupload' is not allowed for events",
+            "spec:events[e1]: prop 'rawresult' is not allowed for events",
+            "spec:events[e1]: prop 'throws' is not allowed for events",
+            "spec:events[e1]: prop 'maxrspsize' is not allowed for events",
+            "spec:events[e2]: prop 'result' is not allowed for events",
             "spec:funcs[f1]: 'data' type can be used only in custom type details",
             "spec:funcs[f1]: 'enum' type can be used only in custom type details",
             "spec:funcs[f1]: 'set' type can be used only in custom type details",

@@ -902,8 +902,51 @@ class SpecToolRICompatTest {
             "spec:compat[com.example.regex:1.0]:funcs[regexFunc]:result[result_two]: base 'samples' failed matching derived ``regex` for: 'afghij.EFGIJ123'",
             "spec:compat[com.example.regex:1.0]:funcs[regexFunc]:result[result_two]: base 'samples' failed matching derived ``regex` for: 'abcdefghij.ABCDEFGHIJK'",
             "spec:compat[com.example.regex:1.0]:funcs[regexFunc]:result[result_two]: not compatible base type",
+            "spec:types[NoRegexSamples]: 'samples' is supported only for 'string'",
+            "spec:types[NoRegexSamples]: 'samples' is supported only with 'regex' constraint",
         });
         assertFalse(check);
         assertNull(ifaceSpec);
+    }
+
+    @Test
+    void incompatibleEvents() {
+        var outErrors = new ArrayList<String>();
+        var ifaceSpec = parser.parse("""
+        {
+            "iface": "com.example.events",
+            "version": "1.1",
+            "ftn3rev": "1.10",
+            "events": {
+                "evt2": {
+                    "params": {
+                        "p": "string"
+                    }
+                }
+            },
+            "funcs": {
+                "evt": {
+                    "params": {
+                        "p": "string"
+                    },
+                    "maxreqsize": "1M",
+                    "seclvl": "SomeLevel",
+                    "heavy": true
+                }
+            },
+            "requires": [ "BinaryData" ]
+        }
+        """, (errs) -> outErrors.addAll(errs)).orElse(null);
+        boolean check = false;
+
+        if (ifaceSpec != null) {
+            check = parser.checkBackwardCompat(ifaceSpec, (errs) -> outErrors.addAll(errs));
+        }
+
+        assertThat(outErrors.stream().toArray()).usingRecursiveComparison().isEqualTo(new String[] {
+            "spec:compat[com.example.events:1.0]:funcs[evt]: the original function is in 'events' section",
+        });
+        assertFalse(check);
+        assertNotNull(ifaceSpec);
     }
 }

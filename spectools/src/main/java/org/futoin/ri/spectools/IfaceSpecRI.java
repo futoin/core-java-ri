@@ -279,6 +279,7 @@ public final record IfaceSpecRI(
      * @param maxrspsize see IfaceSpec.OrderedItem.maxrspsize()
      * @param seclvl see IfaceSpec.OrderedItem.seclvl()
      * @param desc see IfaceSpec.OrderedItem.desc()
+     * @param isEvent see IfaceSpec.OrderedItem.isEvent()
      */
     public static final record Func(
             String ifacever,
@@ -294,7 +295,8 @@ public final record IfaceSpecRI(
             Optional<Integer> maxreqsize,
             Optional<Integer> maxrspsize,
             Optional<String> seclvl,
-            Optional<String> desc)
+            Optional<String> desc,
+            boolean isEvent)
             implements IfaceSpec.Func {
         /**
          * IfaceSpec.Func.Param Reference Implementation
