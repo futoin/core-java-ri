@@ -794,7 +794,14 @@ class SpecParserRITest {
         {
             "iface": "com.example.test",
             "version": "1.23",
+            "ftn3rev": "1.10",
+            "events": {
+                "EventName123": {},
+                "EVENT_NAME_123": {},
+                "eventName123": {}
+            },
             "funcs": {
+                "EVENT_NAME_234": {},
                 "F1": {
                     "params": {
                         "P1": {
@@ -825,7 +832,9 @@ class SpecParserRITest {
 
         assertFalse(outErrors.isEmpty());
         assertThat(outErrors.stream().toArray()).usingRecursiveComparison().isEqualTo(new String[] {
-            "spec:funcs[F1]: invalid func name: 'F1'",
+            "spec:events[EventName123]: invalid 'events' name: 'EventName123'",
+            "spec:funcs[EVENT_NAME_234]: invalid 'funcs' name: 'EVENT_NAME_234'",
+            "spec:funcs[F1]: invalid 'funcs' name: 'F1'",
             "spec:funcs[F1]:params[P1]: invalid param name: 'P1'",
             "spec:funcs[F1]:params[P1]: unknown FTN3 func param property: 'unknown_key'",
             "spec:funcs[F1]:params[P1]: param type is undefined",

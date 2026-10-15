@@ -71,6 +71,9 @@ public final class SpecParserRI implements SpecParser {
     /** func name regex */
     private final Pattern funcRe = Pattern.compile(IfaceSpec.RE_FUNC);
 
+    /** event name regex */
+    private final Pattern eventRe = Pattern.compile(IfaceSpec.RE_EVENT);
+
     /** param name regex */
     private final Pattern paramRe = Pattern.compile(IfaceSpec.RE_PARAM);
 
@@ -753,14 +756,15 @@ public final class SpecParserRI implements SpecParser {
         }
 
         var scope = isEvent ? "events" : "funcs";
+        var re = isEvent ? eventRe : funcRe;
 
         for (var funcName = parser.nextName(); funcName != null; funcName = parser.nextName()) {
             token = parser.nextToken();
 
             pushContext(MessageFormat.format("{0}[{1}]", scope, funcName));
 
-            if (!funcRe.matcher(funcName).matches()) {
-                addError("invalid func name: ''{0}''", funcName);
+            if (!re.matcher(funcName).matches()) {
+                addError("invalid ''{0}'' name: ''{1}''", scope, funcName);
             }
 
             assertToken(JsonToken.START_OBJECT, "func definition is not object");
