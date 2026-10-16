@@ -408,7 +408,8 @@ class SpecToolRICompatTest {
                 "NewNum": {
                     "type": "number",
                     "min": 1.0,
-                    "max": 255.0
+                    "max": 255.0,
+                    "class": "float64"
                 },
                 "NewString": {
                     "type": "string",
@@ -507,12 +508,18 @@ class SpecToolRICompatTest {
             "spec:compat[com.example.test:1.1]:funcs[customFunc]:params[param_plain_str]: missing derived parameter",
             "spec:compat[com.example.test:1.1]:funcs[customFunc]:params[param_int]: item order mismatch: '2' != '1'",
             "spec:compat[com.example.test:1.1]:funcs[customFunc]:params[param_string]: item order mismatch: '1' != '2'",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:params[param_map]: storage 'class' mismatch 'float32' = 'float64'",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:params[param_map]: not compatible base type",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:params[param_map]: not compatible base type",
             "spec:compat[com.example.test:1.1]:funcs[customFunc]:params[param_new_items]: param ust have default value",
             "spec:compat[com.example.test:1.1]:funcs[customFunc]: param 'param_other' must have default value",
             "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_plain_str]: missing derived result variable",
             "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_int]: item order mismatch: '2' != '1'",
             "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_string]: item order mismatch: '1' != '2'",
             "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_string]: not compatible base type",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_map]: storage 'class' mismatch 'float64' = 'float32'",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_map]: not compatible base type",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_map]: not compatible base type",
             "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_array]: missing derived result variable",
             "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_elem_map]: item order mismatch: '5' != '6'",
             "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_new_items]: item order mismatch: '6' != '7'",

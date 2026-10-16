@@ -17,6 +17,7 @@
 
 package org.futoin.ri.spectools;
 
+import java.math.BigDecimal;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
@@ -75,6 +76,13 @@ final class ValueRI {
          */
         default double asDouble() {
             throw new ExtError(ExtError.InternalError, "Invalid Value.asDouble() call");
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        default BigDecimal asDecimal() {
+            throw new ExtError(ExtError.InternalError, "Invalid Value.asDecimal() call");
         }
 
         /**

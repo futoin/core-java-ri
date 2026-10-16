@@ -422,6 +422,13 @@ public final class SpecParserRI implements SpecParser {
                         addError("unsupported number value: ''{0}''", parser.getNumberType());
                         return null;
                 }
+            case VALUE_STRING:
+                try {
+                    return new BigDecimal(parser.getString());
+                } catch (NumberFormatException ex) {
+                    addError("unsupported decimal value for ''{0}'': ''{1}''", prop, parser.getString());
+                    return null;
+                }
             default:
                 addError("unsupported value for ''{0}''", prop);
                 parser.skipChildren();
@@ -517,6 +524,27 @@ public final class SpecParserRI implements SpecParser {
     }
 
     /**
+     * Parse FTN3 storage "class".
+     * @param prop property name.
+     * @return storage class or null
+     */
+    private TransitSpec.StorageClass parseStorageClass(String prop) {
+        var storageClsName = parseStringProp(prop);
+
+        if (storageClsName == null) {
+            return null;
+        }
+
+        var storageCls = StorageClassRI.getStorageClass(storageClsName);
+
+        if (storageCls == null) {
+            addError("unsupported value ''{0}'' in ''{1}''", storageClsName, prop);
+        }
+
+        return storageCls;
+    }
+
+    /**
      * Parse "types" section.
      * @return parsed types
      */
@@ -535,6 +563,7 @@ public final class SpecParserRI implements SpecParser {
             IfaceSpec.Type type = null;
             Number min = null;
             Number max = null;
+            TransitSpec.StorageClass storageClass = null;
             Integer minlen = null;
             Integer maxlen = null;
             String regex = null;
@@ -565,6 +594,9 @@ public final class SpecParserRI implements SpecParser {
                             break;
                         case "max":
                             max = parseNumber(typeProp);
+                            break;
+                        case "class":
+                            storageClass = parseStorageClass(typeProp);
                             break;
                         case "minlen":
                             minlen = parseInteger(typeProp);
@@ -712,6 +744,16 @@ public final class SpecParserRI implements SpecParser {
                 }
             }
 
+            if (min instanceof BigDecimal && (storageClass == null || !(storageClass.min() instanceof BigDecimal))) {
+                addError("unsupported value for ''min''");
+                min = null;
+            }
+
+            if (max instanceof BigDecimal && (storageClass == null || !(storageClass.max() instanceof BigDecimal))) {
+                addError("unsupported value for ''max''");
+                max = null;
+            }
+
             popContext();
 
             types.put(
@@ -723,6 +765,7 @@ public final class SpecParserRI implements SpecParser {
                             Optional.ofNullable(type),
                             Optional.ofNullable(min),
                             Optional.ofNullable(max),
+                            Optional.ofNullable(storageClass),
                             Optional.ofNullable(minlen),
                             Optional.ofNullable(maxlen),
                             Optional.ofNullable(regex),
@@ -1186,6 +1229,7 @@ public final class SpecParserRI implements SpecParser {
                     baseType,
                     typeDef.min(),
                     typeDef.max(),
+                    typeDef.storageClass(),
                     typeDef.minlen(),
                     typeDef.maxlen(),
                     typeDef.regex(),
@@ -1209,6 +1253,7 @@ public final class SpecParserRI implements SpecParser {
                             baseType,
                             typeDef.min(),
                             typeDef.max(),
+                            typeDef.storageClass(),
                             typeDef.minlen(),
                             typeDef.maxlen(),
                             typeDef.regex(),
@@ -1494,13 +1539,38 @@ public final class SpecParserRI implements SpecParser {
                     switch (base_type) {
                         case IfaceSpec.TYPE_integer:
                         case IfaceSpec.TYPE_number:
+                        case IfaceSpec.TYPE_decimal:
                             break;
                         default:
-                            addError("''min''/''max'' is supported only for ''number'' and ''integer''");
+                            addError("''min''/''max'' is supported only for ''number'', ''integer'' and ''decimal''");
                     }
 
                     if (min != null && max != null && compareNumbers(min, max) > 0) {
                         addError("''min'' must not be greater than ''max''");
+                    }
+                }
+
+                var storageClass = mergedTypeDef.storageClass().orElse(null);
+
+                if (storageClass != null) {
+                    if (base_type == null) {
+                        addError("type constraints are not allowed on type variation");
+                        popContext();
+                        return;
+                    }
+
+                    if (!storageClass.type().equals(base_type)) {
+                        addError(
+                                "storage ''class'' of ''{0}'' cannot be used with type of ''{1}''",
+                                storageClass.value(), base_type);
+                    }
+
+                    if (min != null && compareNumbers(min, storageClass.min()) < 0) {
+                        addError("''min'' constraint cannot be less than storage ''class'' min value");
+                    }
+
+                    if (max != null && compareNumbers(max, storageClass.max()) > 0) {
+                        addError("''max'' constraint cannot be greater than storage ''class'' max value");
                     }
                 }
 
@@ -1659,6 +1729,11 @@ public final class SpecParserRI implements SpecParser {
                             }
                         }
                         break;
+                    case IfaceSpec.TYPE_decimal:
+                        if (!mergedTypeDef.storageClass().isPresent()) {
+                            addError("''TYPE_decimal'' require ''class''");
+                        }
+                        break;
                     default:
                 }
 
@@ -1750,6 +1825,10 @@ public final class SpecParserRI implements SpecParser {
                     && (!spec.requires().isPresent()
                             || !spec.requires().get().contains(IfaceSpec.REQUIRE_BinaryData))) {
                 addError("''data'' binary type requires ''BinaryData'' constraint before FTN3 rev 1.10");
+            }
+
+            if (type_names.contains(IfaceSpec.TYPE_decimal)) {
+                addError("''decimal'' type requires FTN3 rev 1.10 or above");
             }
         }
 
@@ -1848,7 +1927,22 @@ public final class SpecParserRI implements SpecParser {
         // point types, but this is out of scope of the spec.
         // Another custom type without corresponding constraints should be used
         // to override such instead.
-        return (new BigDecimal(a.toString())).compareTo(new BigDecimal(b.toString()));
+        BigDecimal bigA;
+        BigDecimal bigB;
+
+        if (a instanceof BigDecimal ba) {
+            bigA = ba;
+        } else {
+            bigA = new BigDecimal(a.toString());
+        }
+
+        if (b instanceof BigDecimal bb) {
+            bigB = bb;
+        } else {
+            bigB = new BigDecimal(b.toString());
+        }
+
+        return bigA.compareTo(bigB);
     }
 
     /**
@@ -1950,6 +2044,7 @@ public final class SpecParserRI implements SpecParser {
                     var check_fields = false;
                     var check_items = false;
                     var check_elemtype = false;
+                    var check_class = false;
 
                     switch (baseBuiltinType) {
                         case IfaceSpec.TYPE_array:
@@ -1966,7 +2061,9 @@ public final class SpecParserRI implements SpecParser {
                             break;
                         case IfaceSpec.TYPE_integer:
                         case IfaceSpec.TYPE_number:
+                        case IfaceSpec.TYPE_decimal:
                             check_minmax = true;
+                            check_class = true;
                             break;
                         case IfaceSpec.TYPE_enum:
                         case IfaceSpec.TYPE_set:
@@ -2012,6 +2109,19 @@ public final class SpecParserRI implements SpecParser {
                                 addError("{0} type has more restrictive ''max''", typeRef);
                                 check_failed = true;
                             }
+                        }
+                    }
+
+                    if (check_class) {
+                        // Storage Class must be present in validated specs
+                        var baseStorageClass = baseType.storageClass().get();
+                        var derivedStorageClass = derivedType.storageClass().get();
+
+                        if (!baseStorageClass.equals(derivedStorageClass)) {
+                            addError(
+                                    "storage ''class'' mismatch ''{0}'' = ''{1}''",
+                                    baseStorageClass.value(), derivedStorageClass.value());
+                            check_failed = true;
                         }
                     }
 
@@ -2221,6 +2331,7 @@ public final class SpecParserRI implements SpecParser {
 
                 Number min = null;
                 Number max = null;
+                TransitSpec.StorageClass storageClass = null;
                 Integer minlen = null;
                 Integer maxlen = null;
                 String regex = null;
@@ -2241,6 +2352,9 @@ public final class SpecParserRI implements SpecParser {
                     }
                     if (max == null && t.max().isPresent()) {
                         max = t.max().get();
+                    }
+                    if (storageClass == null && t.storageClass().isPresent()) {
+                        storageClass = t.storageClass().get();
                     }
                     if (minlen == null && t.minlen().isPresent()) {
                         minlen = t.minlen().get();
@@ -2273,6 +2387,7 @@ public final class SpecParserRI implements SpecParser {
                         Optional.empty(),
                         Optional.ofNullable(min),
                         Optional.ofNullable(max),
+                        Optional.ofNullable(storageClass),
                         Optional.ofNullable(minlen),
                         Optional.ofNullable(maxlen),
                         Optional.ofNullable(regex),

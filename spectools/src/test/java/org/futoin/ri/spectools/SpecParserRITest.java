@@ -66,7 +66,7 @@ class SpecParserRITest {
         {
             "iface": "com.example.test",
             "version": "1.23",
-            "ftn3rev": "1.9",
+            "ftn3rev": "1.10",
             "inherit": "com.example.base:1.8",
             "imports": [
                 "com.example.import1:1.0",
@@ -78,7 +78,8 @@ class SpecParserRITest {
                 "CustomInteger": {
                     "type": "integer",
                     "min": 1,
-                    "max": 1000000000000
+                    "max": 1000000000000,
+                    "class": "int64"
                 },
                 "CustomDouble": {
                     "type": "number",
@@ -130,6 +131,10 @@ class SpecParserRITest {
                 "CustomEnum": {
                     "type": "set",
                     "items": [123, "Some Value", 345]
+                },
+                "CustomDecimal": {
+                    "type": "decimal",
+                    "class": "10.3"
                 }
             },
             "funcs": {
@@ -187,6 +192,10 @@ class SpecParserRITest {
                         "default_array": {
                             "type": "any",
                             "default": [ 123, "Some Value", { "some_key": true }]
+                        },
+                        "default_decimal": {
+                            "type": "CustomDecimal",
+                            "default": "123.45"
                         }
                     },
                     "result": {
@@ -233,9 +242,9 @@ class SpecParserRITest {
         assertEquals(1, ifaceSpec.version().major());
         assertEquals(23, ifaceSpec.version().minor());
         assertThat(ifaceSpec.ftn3rev())
-                .hasValueSatisfying(v -> assertThat(v.text()).isEqualTo("1.9"));
+                .hasValueSatisfying(v -> assertThat(v.text()).isEqualTo("1.10"));
         assertThat(ifaceSpec.types()).hasValueSatisfying(map -> {
-            assertThat(map).hasSize(10);
+            assertThat(map).hasSize(11);
             assertThat(map.get("CustomInteger").min().get()).isEqualTo(1);
             assertThat(map.get("CustomInteger").max().get()).isEqualTo(1000000000000L);
             assertThat(map.get("CustomDouble").min().get()).isEqualTo(1.23);
@@ -252,6 +261,11 @@ class SpecParserRITest {
                             .optional())
                     .isTrue();
             assertThat(map.get("CustomEnum").items().get().get(1)).isInstanceOf(ValueRI.StringValue.class);
+            assertThat(map.get("CustomDecimal").storageClass().get().type()).isEqualTo("decimal");
+            assertThat(map.get("CustomDecimal").storageClass().get().precision().get())
+                    .isEqualTo(10);
+            assertThat(map.get("CustomDecimal").storageClass().get().scale().get())
+                    .isEqualTo(3);
         });
         assertThat(ifaceSpec.funcs()).hasValueSatisfying(map -> {
             assertThat(map).hasSize(3);
@@ -684,9 +698,49 @@ class SpecParserRITest {
                     "type": "number",
                     "min": "123"
                 },
+                "T1max": {
+                    "type": "number",
+                    "max": "123"
+                },
+                "T1maxtrue": {
+                    "type": "number",
+                    "max": true
+                },
+                "T1maxstr": {
+                    "type": "number",
+                    "max": "invalid decimal"
+                },
                 "T2": {
                     "type": "string",
                     "minlen": "123"
+                },
+                "T3min": {
+                    "type": "number",
+                    "min": "123",
+                    "class": "uint32"
+                },
+                "T3max": {
+                    "type": "number",
+                    "max": "123",
+                    "class": "uint32"
+                },
+                "T4min": {
+                    "type": "number",
+                    "min": "123",
+                    "class": "uint64"
+                },
+                "T4max": {
+                    "type": "number",
+                    "max": "123",
+                    "class": "uint64"
+                },
+                "T5": {
+                    "type": "number",
+                    "class": 123
+                },
+                "T5": {
+                    "type": "number",
+                    "class": "unsupported"
                 }
             }
         }
@@ -699,7 +753,14 @@ class SpecParserRITest {
             "spec:funcs[f2]: prop 'heavy' can be set only to 'true'",
             "spec:funcs[f2]: Unknown FTN3 func property: 'unknown_key'",
             "spec:types[T1]: unsupported value for 'min'",
-            "spec:types[T2]: unsupported value for 'minlen'"
+            "spec:types[T1max]: unsupported value for 'max'",
+            "spec:types[T1maxtrue]: unsupported value for 'max'",
+            "spec:types[T1maxstr]: unsupported decimal value for 'max': 'invalid decimal'",
+            "spec:types[T2]: unsupported value for 'minlen'",
+            "spec:types[T3min]: unsupported value for 'min'",
+            "spec:types[T3max]: unsupported value for 'max'",
+            "spec:types[T5]: prop 'class' is not string",
+            "spec:types[T5]: unsupported value 'unsupported' in 'class'",
         });
         assertNull(ifaceSpec);
     }
@@ -757,7 +818,6 @@ class SpecParserRITest {
                     "regex": "^[a-z]{1,11}\\\\.[A-Z0-9]{1,11}$",
                     "samples": "SomeSample"
                 }
-
             }
         }
         """, (errs) -> outErrors.addAll(errs)).orElse(null);
@@ -896,6 +956,10 @@ class SpecParserRITest {
                 "Tsamples": {
                     "type": "TV",
                     "samples": ["sample"]
+                },
+                "Tclass": {
+                    "type": "TV",
+                    "class": "int16"
                 }
             }
         }
@@ -912,7 +976,8 @@ class SpecParserRITest {
             "spec:types[Titems]: type constraints are not allowed on type variation",
             "spec:types[Telemtype]: type constraints are not allowed on type variation",
             "spec:types[Tregex]: type constraints are not allowed on type variation",
-            "spec:types[Tsamples]: type constraints are not allowed on type variation"
+            "spec:types[Tsamples]: type constraints are not allowed on type variation",
+            "spec:types[Tclass]: type constraints are not allowed on type variation",
         });
         assertNull(ifaceSpec);
     }
@@ -1124,6 +1189,18 @@ class SpecParserRITest {
                     "type": "string",
                     "minlen": -1,
                     "maxlen": -2
+                },
+                "TdecimalMaxlen": {
+                    "type": "decimal",
+                    "maxlen": 1
+                },
+                "TdecimalMinlen": {
+                    "type": "decimal",
+                    "minlen": 1
+                },
+                "Twrongclass": {
+                    "type": "integer",
+                    "class": "float32"
                 }
             },
             "funcs": {
@@ -1158,8 +1235,8 @@ class SpecParserRITest {
             "spec: cannot inherit spec of incompatible ftn3rev: 'com.example.import1:3.1'",
             "spec: cannot import spec of incompatible ftn3rev: 'com.example.import2:2.1'",
             "spec: cannot import spec of incompatible ftn3rev: 'com.example.import3:1.9999'",
-            "spec:types[T1]: 'min'/'max' is supported only for 'number' and 'integer'",
-            "spec:types[T2]: 'min'/'max' is supported only for 'number' and 'integer'",
+            "spec:types[T1]: 'min'/'max' is supported only for 'number', 'integer' and 'decimal'",
+            "spec:types[T2]: 'min'/'max' is supported only for 'number', 'integer' and 'decimal'",
             "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
             "spec:types[T4]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
             "spec:types[T5]: 'regex' is supported only for 'string'",
@@ -1175,6 +1252,11 @@ class SpecParserRITest {
             "spec:types[T16]: 'minlen' cannot be less than 0",
             "spec:types[T16]: 'maxlen' cannot be less than 0",
             // "spec:types[T11]: 'map' requires 'fields' or 'elemtype'",
+            "spec:types[TdecimalMaxlen]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
+            "spec:types[TdecimalMaxlen]: 'TYPE_decimal' require 'class'",
+            "spec:types[TdecimalMinlen]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
+            "spec:types[TdecimalMinlen]: 'TYPE_decimal' require 'class'",
+            "spec:types[Twrongclass]: storage 'class' of 'float32' cannot be used with type of 'integer'",
             "spec:funcs[f1]: 'data' type can be used only in custom type details",
             "spec:funcs[f1]: 'enum' type can be used only in custom type details",
             "spec:funcs[f1]: 'set' type can be used only in custom type details",
@@ -1182,6 +1264,7 @@ class SpecParserRITest {
             "spec:funcs[f3]: prop 'rawresult' cannot be used with 'result'",
             "spec: 'minlen'/'maxlen' for 'map' type requires FTN3 rev 1.10 or above",
             "spec: 'data' binary type requires 'BinaryData' constraint before FTN3 rev 1.10",
+            "spec: 'decimal' type requires FTN3 rev 1.10 or above",
             "spec: 'data' type requires FTN3 rev 1.9 or above",
             "spec: 'maxreqsize'/'maxrspsize' requires FTN3 rev 1.8 or above",
             "spec: result type instead of result variables requires FTN3 rev 1.7 or above",
@@ -1322,7 +1405,15 @@ class SpecParserRITest {
                     "minlen": 1,
                     "maxlen": 2
                 },
-                "T13": ["integer", "string"]
+                "T13": ["integer", "string"],
+                "TdecimalMaxlen": {
+                    "type": "decimal",
+                    "maxlen": 1
+                },
+                "TdecimalMinlen": {
+                    "type": "decimal",
+                    "minlen": 1
+                }
             },
             "funcs": {
                 "f1": {
@@ -1347,8 +1438,8 @@ class SpecParserRITest {
 
         assertFalse(outErrors.isEmpty());
         assertThat(outErrors.stream().toArray()).usingRecursiveComparison().isEqualTo(new String[] {
-            "spec:types[T1]: 'min'/'max' is supported only for 'number' and 'integer'",
-            "spec:types[T2]: 'min'/'max' is supported only for 'number' and 'integer'",
+            "spec:types[T1]: 'min'/'max' is supported only for 'number', 'integer' and 'decimal'",
+            "spec:types[T2]: 'min'/'max' is supported only for 'number', 'integer' and 'decimal'",
             "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
             "spec:types[T4]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
             "spec:types[T5]: 'regex' is supported only for 'string'",
@@ -1359,11 +1450,16 @@ class SpecParserRITest {
             "spec:types[T9]: 'enum' and 'set' require 'items'",
             "spec:types[T10]: 'enum' and 'set' require 'items'",
             // "spec:types[T11]: 'map' requires 'fields' or 'elemtype'",
+            "spec:types[TdecimalMaxlen]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
+            "spec:types[TdecimalMaxlen]: 'TYPE_decimal' require 'class'",
+            "spec:types[TdecimalMinlen]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
+            "spec:types[TdecimalMinlen]: 'TYPE_decimal' require 'class'",
             "spec:funcs[f1]: 'data' type can be used only in custom type details",
             "spec:funcs[f1]: 'enum' type can be used only in custom type details",
             "spec:funcs[f1]: 'set' type can be used only in custom type details",
             "spec: 'minlen'/'maxlen' for 'map' type requires FTN3 rev 1.10 or above",
             "spec: 'data' binary type requires 'BinaryData' constraint before FTN3 rev 1.10",
+            "spec: 'decimal' type requires FTN3 rev 1.10 or above",
             "spec: 'data' type requires FTN3 rev 1.9 or above",
             "spec: 'maxreqsize'/'maxrspsize' requires FTN3 rev 1.8 or above",
             "spec: result type instead of result variables requires FTN3 rev 1.7 or above",
@@ -1439,7 +1535,15 @@ class SpecParserRITest {
                     "minlen": 1,
                     "maxlen": 2
                 },
-                "T13": ["integer", "string"]
+                "T13": ["integer", "string"],
+                "TdecimalMaxlen": {
+                    "type": "decimal",
+                    "maxlen": 1
+                },
+                "TdecimalMinlen": {
+                    "type": "decimal",
+                    "minlen": 1
+                }
             },
             "funcs": {
                 "f1": {
@@ -1464,8 +1568,8 @@ class SpecParserRITest {
 
         assertFalse(outErrors.isEmpty());
         assertThat(outErrors.stream().toArray()).usingRecursiveComparison().isEqualTo(new String[] {
-            "spec:types[T1]: 'min'/'max' is supported only for 'number' and 'integer'",
-            "spec:types[T2]: 'min'/'max' is supported only for 'number' and 'integer'",
+            "spec:types[T1]: 'min'/'max' is supported only for 'number', 'integer' and 'decimal'",
+            "spec:types[T2]: 'min'/'max' is supported only for 'number', 'integer' and 'decimal'",
             "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
             "spec:types[T4]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
             "spec:types[T5]: 'regex' is supported only for 'string'",
@@ -1476,11 +1580,16 @@ class SpecParserRITest {
             "spec:types[T9]: 'enum' and 'set' require 'items'",
             "spec:types[T10]: 'enum' and 'set' require 'items'",
             // "spec:types[T11]: 'map' requires 'fields' or 'elemtype'",
+            "spec:types[TdecimalMaxlen]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
+            "spec:types[TdecimalMaxlen]: 'TYPE_decimal' require 'class'",
+            "spec:types[TdecimalMinlen]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
+            "spec:types[TdecimalMinlen]: 'TYPE_decimal' require 'class'",
             "spec:funcs[f1]: 'data' type can be used only in custom type details",
             "spec:funcs[f1]: 'enum' type can be used only in custom type details",
             "spec:funcs[f1]: 'set' type can be used only in custom type details",
             "spec: 'minlen'/'maxlen' for 'map' type requires FTN3 rev 1.10 or above",
             "spec: 'data' binary type requires 'BinaryData' constraint before FTN3 rev 1.10",
+            "spec: 'decimal' type requires FTN3 rev 1.10 or above",
             "spec: 'data' type requires FTN3 rev 1.9 or above",
             "spec: 'maxreqsize'/'maxrspsize' requires FTN3 rev 1.8 or above",
             "spec: result type instead of result variables requires FTN3 rev 1.7 or above",
@@ -1555,7 +1664,15 @@ class SpecParserRITest {
                     "minlen": 1,
                     "maxlen": 2
                 },
-                "T13": ["integer", "string"]
+                "T13": ["integer", "string"],
+                "TdecimalMaxlen": {
+                    "type": "decimal",
+                    "maxlen": 1
+                },
+                "TdecimalMinlen": {
+                    "type": "decimal",
+                    "minlen": 1
+                }
             },
             "funcs": {
                 "f1": {
@@ -1580,8 +1697,8 @@ class SpecParserRITest {
 
         assertFalse(outErrors.isEmpty());
         assertThat(outErrors.stream().toArray()).usingRecursiveComparison().isEqualTo(new String[] {
-            "spec:types[T1]: 'min'/'max' is supported only for 'number' and 'integer'",
-            "spec:types[T2]: 'min'/'max' is supported only for 'number' and 'integer'",
+            "spec:types[T1]: 'min'/'max' is supported only for 'number', 'integer' and 'decimal'",
+            "spec:types[T2]: 'min'/'max' is supported only for 'number', 'integer' and 'decimal'",
             "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
             "spec:types[T4]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
             "spec:types[T5]: 'regex' is supported only for 'string'",
@@ -1591,12 +1708,17 @@ class SpecParserRITest {
             "spec:types[T8]: 'items' is supported only for 'enum' and 'set'",
             "spec:types[T9]: 'enum' and 'set' require 'items'",
             "spec:types[T10]: 'enum' and 'set' require 'items'",
+            "spec:types[TdecimalMaxlen]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
+            "spec:types[TdecimalMaxlen]: 'TYPE_decimal' require 'class'",
+            "spec:types[TdecimalMinlen]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
+            "spec:types[TdecimalMinlen]: 'TYPE_decimal' require 'class'",
             // "spec:types[T11]: 'map' requires 'fields' or 'elemtype'",
             "spec:funcs[f1]: 'data' type can be used only in custom type details",
             "spec:funcs[f1]: 'enum' type can be used only in custom type details",
             "spec:funcs[f1]: 'set' type can be used only in custom type details",
             "spec: 'minlen'/'maxlen' for 'map' type requires FTN3 rev 1.10 or above",
             "spec: 'data' binary type requires 'BinaryData' constraint before FTN3 rev 1.10",
+            "spec: 'decimal' type requires FTN3 rev 1.10 or above",
             "spec: 'data' type requires FTN3 rev 1.9 or above",
             "spec: 'maxreqsize'/'maxrspsize' requires FTN3 rev 1.8 or above",
             "spec: result type instead of result variables requires FTN3 rev 1.7 or above",
@@ -1670,7 +1792,15 @@ class SpecParserRITest {
                     "minlen": 1,
                     "maxlen": 2
                 },
-                "T13": ["integer", "string"]
+                "T13": ["integer", "string"],
+                "TdecimalMaxlen": {
+                    "type": "decimal",
+                    "maxlen": 1
+                },
+                "TdecimalMinlen": {
+                    "type": "decimal",
+                    "minlen": 1
+                }
             },
             "funcs": {
                 "f1": {
@@ -1695,8 +1825,8 @@ class SpecParserRITest {
 
         assertFalse(outErrors.isEmpty());
         assertThat(outErrors.stream().toArray()).usingRecursiveComparison().isEqualTo(new String[] {
-            "spec:types[T1]: 'min'/'max' is supported only for 'number' and 'integer'",
-            "spec:types[T2]: 'min'/'max' is supported only for 'number' and 'integer'",
+            "spec:types[T1]: 'min'/'max' is supported only for 'number', 'integer' and 'decimal'",
+            "spec:types[T2]: 'min'/'max' is supported only for 'number', 'integer' and 'decimal'",
             "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
             "spec:types[T4]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
             "spec:types[T5]: 'regex' is supported only for 'string'",
@@ -1706,12 +1836,17 @@ class SpecParserRITest {
             "spec:types[T8]: 'items' is supported only for 'enum' and 'set'",
             "spec:types[T9]: 'enum' and 'set' require 'items'",
             "spec:types[T10]: 'enum' and 'set' require 'items'",
+            "spec:types[TdecimalMaxlen]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
+            "spec:types[TdecimalMaxlen]: 'TYPE_decimal' require 'class'",
+            "spec:types[TdecimalMinlen]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
+            "spec:types[TdecimalMinlen]: 'TYPE_decimal' require 'class'",
             // "spec:types[T11]: 'map' requires 'fields' or 'elemtype'",
             "spec:funcs[f1]: 'data' type can be used only in custom type details",
             "spec:funcs[f1]: 'enum' type can be used only in custom type details",
             "spec:funcs[f1]: 'set' type can be used only in custom type details",
             "spec: 'minlen'/'maxlen' for 'map' type requires FTN3 rev 1.10 or above",
             "spec: 'data' binary type requires 'BinaryData' constraint before FTN3 rev 1.10",
+            "spec: 'decimal' type requires FTN3 rev 1.10 or above",
             "spec: 'data' type requires FTN3 rev 1.9 or above",
             "spec: 'maxreqsize'/'maxrspsize' requires FTN3 rev 1.8 or above",
             "spec: result type instead of result variables requires FTN3 rev 1.7 or above",
@@ -1784,7 +1919,15 @@ class SpecParserRITest {
                     "minlen": 1,
                     "maxlen": 2
                 },
-                "T13": ["integer", "string"]
+                "T13": ["integer", "string"],
+                "TdecimalMaxlen": {
+                    "type": "decimal",
+                    "maxlen": 1
+                },
+                "TdecimalMinlen": {
+                    "type": "decimal",
+                    "minlen": 1
+                }
             },
             "funcs": {
                 "f1": {
@@ -1809,8 +1952,8 @@ class SpecParserRITest {
 
         assertFalse(outErrors.isEmpty());
         assertThat(outErrors.stream().toArray()).usingRecursiveComparison().isEqualTo(new String[] {
-            "spec:types[T1]: 'min'/'max' is supported only for 'number' and 'integer'",
-            "spec:types[T2]: 'min'/'max' is supported only for 'number' and 'integer'",
+            "spec:types[T1]: 'min'/'max' is supported only for 'number', 'integer' and 'decimal'",
+            "spec:types[T2]: 'min'/'max' is supported only for 'number', 'integer' and 'decimal'",
             "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
             "spec:types[T4]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
             "spec:types[T5]: 'regex' is supported only for 'string'",
@@ -1820,12 +1963,17 @@ class SpecParserRITest {
             "spec:types[T8]: 'items' is supported only for 'enum' and 'set'",
             "spec:types[T9]: 'enum' and 'set' require 'items'",
             "spec:types[T10]: 'enum' and 'set' require 'items'",
+            "spec:types[TdecimalMaxlen]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
+            "spec:types[TdecimalMaxlen]: 'TYPE_decimal' require 'class'",
+            "spec:types[TdecimalMinlen]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
+            "spec:types[TdecimalMinlen]: 'TYPE_decimal' require 'class'",
             // "spec:types[T11]: 'map' requires 'fields' or 'elemtype'",
             "spec:funcs[f1]: 'data' type can be used only in custom type details",
             "spec:funcs[f1]: 'enum' type can be used only in custom type details",
             "spec:funcs[f1]: 'set' type can be used only in custom type details",
             "spec: 'minlen'/'maxlen' for 'map' type requires FTN3 rev 1.10 or above",
             "spec: 'data' binary type requires 'BinaryData' constraint before FTN3 rev 1.10",
+            "spec: 'decimal' type requires FTN3 rev 1.10 or above",
             "spec: 'data' type requires FTN3 rev 1.9 or above",
             "spec: 'maxreqsize'/'maxrspsize' requires FTN3 rev 1.8 or above",
             "spec: result type instead of result variables requires FTN3 rev 1.7 or above",
@@ -1894,7 +2042,15 @@ class SpecParserRITest {
                     "minlen": 1,
                     "maxlen": 2
                 },
-                "T13": ["integer", "string"]
+                "T13": ["integer", "string"],
+                "TdecimalMaxlen": {
+                    "type": "decimal",
+                    "maxlen": 1
+                },
+                "TdecimalMinlen": {
+                    "type": "decimal",
+                    "minlen": 1
+                }
             },
             "funcs": {
                 "f1": {
@@ -1919,8 +2075,8 @@ class SpecParserRITest {
 
         assertFalse(outErrors.isEmpty());
         assertThat(outErrors.stream().toArray()).usingRecursiveComparison().isEqualTo(new String[] {
-            "spec:types[T1]: 'min'/'max' is supported only for 'number' and 'integer'",
-            "spec:types[T2]: 'min'/'max' is supported only for 'number' and 'integer'",
+            "spec:types[T1]: 'min'/'max' is supported only for 'number', 'integer' and 'decimal'",
+            "spec:types[T2]: 'min'/'max' is supported only for 'number', 'integer' and 'decimal'",
             "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
             "spec:types[T4]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
             "spec:types[T5]: 'regex' is supported only for 'string'",
@@ -1930,12 +2086,17 @@ class SpecParserRITest {
             "spec:types[T8]: 'items' is supported only for 'enum' and 'set'",
             "spec:types[T9]: 'enum' and 'set' require 'items'",
             "spec:types[T10]: 'enum' and 'set' require 'items'",
+            "spec:types[TdecimalMaxlen]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
+            "spec:types[TdecimalMaxlen]: 'TYPE_decimal' require 'class'",
+            "spec:types[TdecimalMinlen]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
+            "spec:types[TdecimalMinlen]: 'TYPE_decimal' require 'class'",
             // "spec:types[T11]: 'map' requires 'fields' or 'elemtype'",
             "spec:funcs[f1]: 'data' type can be used only in custom type details",
             "spec:funcs[f1]: 'enum' type can be used only in custom type details",
             "spec:funcs[f1]: 'set' type can be used only in custom type details",
             "spec: 'minlen'/'maxlen' for 'map' type requires FTN3 rev 1.10 or above",
             "spec: 'data' binary type requires 'BinaryData' constraint before FTN3 rev 1.10",
+            "spec: 'decimal' type requires FTN3 rev 1.10 or above",
             "spec: 'data' type requires FTN3 rev 1.9 or above",
             "spec: 'maxreqsize'/'maxrspsize' requires FTN3 rev 1.8 or above",
         });
@@ -2003,7 +2164,15 @@ class SpecParserRITest {
                     "minlen": 1,
                     "maxlen": 2
                 },
-                "T13": ["integer", "string"]
+                "T13": ["integer", "string"],
+                "TdecimalMaxlen": {
+                    "type": "decimal",
+                    "maxlen": 1
+                },
+                "TdecimalMinlen": {
+                    "type": "decimal",
+                    "minlen": 1
+                }
             },
             "funcs": {
                 "f1": {
@@ -2028,8 +2197,8 @@ class SpecParserRITest {
 
         assertFalse(outErrors.isEmpty());
         assertThat(outErrors.stream().toArray()).usingRecursiveComparison().isEqualTo(new String[] {
-            "spec:types[T1]: 'min'/'max' is supported only for 'number' and 'integer'",
-            "spec:types[T2]: 'min'/'max' is supported only for 'number' and 'integer'",
+            "spec:types[T1]: 'min'/'max' is supported only for 'number', 'integer' and 'decimal'",
+            "spec:types[T2]: 'min'/'max' is supported only for 'number', 'integer' and 'decimal'",
             "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
             "spec:types[T4]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
             "spec:types[T5]: 'regex' is supported only for 'string'",
@@ -2039,12 +2208,17 @@ class SpecParserRITest {
             "spec:types[T8]: 'items' is supported only for 'enum' and 'set'",
             "spec:types[T9]: 'enum' and 'set' require 'items'",
             "spec:types[T10]: 'enum' and 'set' require 'items'",
+            "spec:types[TdecimalMaxlen]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
+            "spec:types[TdecimalMaxlen]: 'TYPE_decimal' require 'class'",
+            "spec:types[TdecimalMinlen]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
+            "spec:types[TdecimalMinlen]: 'TYPE_decimal' require 'class'",
             // "spec:types[T11]: 'map' requires 'fields' or 'elemtype'",
             "spec:funcs[f1]: 'data' type can be used only in custom type details",
             "spec:funcs[f1]: 'enum' type can be used only in custom type details",
             "spec:funcs[f1]: 'set' type can be used only in custom type details",
             "spec: 'minlen'/'maxlen' for 'map' type requires FTN3 rev 1.10 or above",
             "spec: 'data' binary type requires 'BinaryData' constraint before FTN3 rev 1.10",
+            "spec: 'decimal' type requires FTN3 rev 1.10 or above",
             "spec: 'data' type requires FTN3 rev 1.9 or above",
         });
 
@@ -2120,6 +2294,14 @@ class SpecParserRITest {
                         "afghij.EFGIJ",
                         "abcdefghij.ABCDEFGHIJ"
                     ]
+                },
+                "TdecimalMaxlen": {
+                    "type": "decimal",
+                    "maxlen": 1
+                },
+                "TdecimalMinlen": {
+                    "type": "decimal",
+                    "minlen": 1
                 }
             },
             "events": {
@@ -2152,8 +2334,8 @@ class SpecParserRITest {
 
         assertFalse(outErrors.isEmpty());
         assertThat(outErrors.stream().toArray()).usingRecursiveComparison().isEqualTo(new String[] {
-            "spec:types[T1]: 'min'/'max' is supported only for 'number' and 'integer'",
-            "spec:types[T2]: 'min'/'max' is supported only for 'number' and 'integer'",
+            "spec:types[T1]: 'min'/'max' is supported only for 'number', 'integer' and 'decimal'",
+            "spec:types[T2]: 'min'/'max' is supported only for 'number', 'integer' and 'decimal'",
             "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
             "spec:types[T4]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
             "spec:types[T5]: 'regex' is supported only for 'string'",
@@ -2163,6 +2345,10 @@ class SpecParserRITest {
             "spec:types[T8]: 'items' is supported only for 'enum' and 'set'",
             "spec:types[T9]: 'enum' and 'set' require 'items'",
             "spec:types[T10]: 'enum' and 'set' require 'items'",
+            "spec:types[TdecimalMaxlen]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
+            "spec:types[TdecimalMaxlen]: 'TYPE_decimal' require 'class'",
+            "spec:types[TdecimalMinlen]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
+            "spec:types[TdecimalMinlen]: 'TYPE_decimal' require 'class'",
             // "spec:types[T11]: 'map' requires 'fields' or 'elemtype'",
             "spec:funcs[f1]: 'data' type can be used only in custom type details",
             "spec:funcs[f1]: 'enum' type can be used only in custom type details",
@@ -2171,6 +2357,7 @@ class SpecParserRITest {
             "spec: 'samples' type constraint requires FTN3 rev 1.10 or above",
             "spec: 'events' section requires FTN3 rev 1.10 or above",
             "spec: 'data' binary type requires 'BinaryData' constraint before FTN3 rev 1.10",
+            "spec: 'decimal' type requires FTN3 rev 1.10 or above",
         });
 
         assertNull(ifaceSpec);
@@ -2263,6 +2450,26 @@ class SpecParserRITest {
                         "abcdefghij.ABCDEFGHIJ",
                         "abcdefghij.ABCDEFGHIJK"
                     ]
+                },
+                "TdecimalMaxlen": {
+                    "type": "decimal",
+                    "maxlen": 1
+                },
+                "TdecimalMinlen": {
+                    "type": "decimal",
+                    "minlen": 1
+                },
+                "MinMaxOutsideClass": {
+                    "type": "decimal",
+                    "class": "3.1",
+                    "min": "-100.0",
+                    "max": "100.0"
+                },
+                "MinMaxInsideClass": {
+                    "type": "decimal",
+                    "class": "3.1",
+                    "min": "-99.9",
+                    "max": "99.9"
                 }
             },
             "events": {
@@ -2306,8 +2513,8 @@ class SpecParserRITest {
 
         assertFalse(outErrors.isEmpty());
         assertThat(outErrors.stream().toArray()).usingRecursiveComparison().isEqualTo(new String[] {
-            "spec:types[T1]: 'min'/'max' is supported only for 'number' and 'integer'",
-            "spec:types[T2]: 'min'/'max' is supported only for 'number' and 'integer'",
+            "spec:types[T1]: 'min'/'max' is supported only for 'number', 'integer' and 'decimal'",
+            "spec:types[T2]: 'min'/'max' is supported only for 'number', 'integer' and 'decimal'",
             "spec:types[T3]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
             "spec:types[T4]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
             "spec:types[T5]: 'regex' is supported only for 'string'",
@@ -2323,6 +2530,12 @@ class SpecParserRITest {
             // "spec:types[T11]: 'map' requires 'fields' or 'elemtype'",
             "spec:types[T17]: 'samples' matching failed for: 'afghij.EFGIJ123'",
             "spec:types[T17]: 'samples' matching failed for: 'abcdefghij.ABCDEFGHIJK'",
+            "spec:types[TdecimalMaxlen]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
+            "spec:types[TdecimalMaxlen]: 'TYPE_decimal' require 'class'",
+            "spec:types[TdecimalMinlen]: 'minlen'/'maxlen' is supported only for 'string', 'array', 'data' and 'map'",
+            "spec:types[TdecimalMinlen]: 'TYPE_decimal' require 'class'",
+            "spec:types[MinMaxOutsideClass]: 'min' constraint cannot be less than storage 'class' min value",
+            "spec:types[MinMaxOutsideClass]: 'max' constraint cannot be greater than storage 'class' max value",
             "spec:events[e1]: prop 'rawupload' cannot be used with 'params'",
             "spec:events[e1]: prop 'rawresult' cannot be used with 'result'",
             "spec:events[e1]: prop 'result' is not allowed for events",

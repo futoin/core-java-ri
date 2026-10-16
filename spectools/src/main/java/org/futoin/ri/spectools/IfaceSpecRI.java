@@ -69,6 +69,7 @@ public final record IfaceSpecRI(
      * @param type see IfaceSpec.Type.type()
      * @param min see IfaceSpec.Type.min()
      * @param max see IfaceSpec.Type.max()
+     * @param storageClass see IfaceSpec.Type.storageClass()
      * @param minlen see IfaceSpec.Type.minlen()
      * @param maxlen see IfaceSpec.Type.maxlen()
      * @param regex see IfaceSpec.Type.regex()
@@ -87,6 +88,7 @@ public final record IfaceSpecRI(
             Optional<IfaceSpec.Type> type,
             Optional<Number> min,
             Optional<Number> max,
+            Optional<TransitSpec.StorageClass> storageClass,
             Optional<Integer> minlen,
             Optional<Integer> maxlen,
             Optional<String> regex,
@@ -109,6 +111,7 @@ public final record IfaceSpecRI(
                     null,
                     name,
                     0,
+                    Optional.empty(),
                     Optional.empty(),
                     Optional.empty(),
                     Optional.empty(),
@@ -146,6 +149,7 @@ public final record IfaceSpecRI(
                     Optional.empty(),
                     Optional.empty(),
                     Optional.empty(),
+                    Optional.empty(),
                     Optional.of(variation),
                     Optional.ofNullable(mergedTypes));
         }
@@ -164,6 +168,35 @@ public final record IfaceSpecRI(
                     Optional.empty(),
                     Optional.empty(),
                     Optional.empty(),
+                    Optional.empty(),
+                    Optional.empty(),
+                    Optional.empty(),
+                    Optional.empty(),
+                    Optional.empty(),
+                    Optional.empty(),
+                    Optional.empty(),
+                    Optional.empty(),
+                    Optional.empty(),
+                    Optional.empty(),
+                    Optional.empty());
+        }
+
+        /**
+         * A helper for builtin types with storage spec
+         * @param ifacever Builtin iface
+         * @param name Type name
+         * @param storageClass Storage class info
+         * @hidden
+         */
+        Type(String ifacever, String name, TransitSpec.StorageClass storageClass) {
+            this(
+                    ifacever,
+                    name,
+                    -1,
+                    Optional.empty(),
+                    Optional.empty(),
+                    Optional.empty(),
+                    Optional.of(storageClass),
                     Optional.empty(),
                     Optional.empty(),
                     Optional.empty(),
@@ -207,10 +240,19 @@ public final record IfaceSpecRI(
         public static final Type TypeBoolean = new Type(BUILTIN_IFACEVER, TYPE_boolean);
 
         /** Builtin "integer" type instance */
-        public static final Type TypeInteger = new Type(BUILTIN_IFACEVER, TYPE_integer);
+        public static final Type TypeInteger = new Type(
+                BUILTIN_IFACEVER,
+                TYPE_integer,
+                new StorageClassRI.NumberStorageClass(TransitSpec.StorageClass.DefaultClasses.INT32));
 
         /** Builtin "number" type instance */
-        public static final Type TypeNumber = new Type(BUILTIN_IFACEVER, TYPE_number);
+        public static final Type TypeNumber = new Type(
+                BUILTIN_IFACEVER,
+                TYPE_number,
+                new StorageClassRI.NumberStorageClass(TransitSpec.StorageClass.DefaultClasses.FLOAT32));
+
+        /** Builtin "decimal" type instance */
+        public static final Type TypeDecimal = new Type(BUILTIN_IFACEVER, TYPE_decimal);
 
         /** Builtin "string" type instance */
         public static final Type TypeString = new Type(BUILTIN_IFACEVER, TYPE_string);
@@ -245,6 +287,8 @@ public final record IfaceSpecRI(
                     return TypeInteger;
                 case TYPE_number:
                     return TypeNumber;
+                case TYPE_decimal:
+                    return TypeDecimal;
                 case TYPE_string:
                     return TypeString;
                 case TYPE_map:
