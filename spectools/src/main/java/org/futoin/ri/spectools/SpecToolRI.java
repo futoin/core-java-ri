@@ -331,8 +331,8 @@ public final class SpecToolRI implements SpecTool {
             throw new IllegalStateException(MessageFormat.format("Invalid ifacever: {0}", ifaceVer));
         }
 
-        var iface = m.group(1);
-        var version = m.group(2);
+        var iface = m.group("iface");
+        var version = m.group("ver");
 
         // See FTN3: 2.5. Interface repositories
         // ---

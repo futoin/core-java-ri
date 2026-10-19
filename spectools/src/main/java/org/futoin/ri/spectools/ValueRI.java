@@ -17,11 +17,9 @@
 
 package org.futoin.ri.spectools;
 
-import java.math.BigDecimal;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
-import org.futoin.api.ExtError;
 import org.futoin.api.spec.TransitSpec;
 
 /**
@@ -33,105 +31,9 @@ final class ValueRI {
     private ValueRI() {}
 
     /**
-     * ValueRI base with default methods
-     */
-    interface BaseValue extends TransitSpec.Value {
-        /**
-         * {@inheritDoc}
-         */
-        default boolean isNull() {
-            return false;
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        default boolean asBool() {
-            throw new ExtError(ExtError.InternalError, "Invalid Value.asBool() call");
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        default int asInt() {
-            throw new ExtError(ExtError.InternalError, "Invalid Value.asInt() call");
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        default long asLong() {
-            throw new ExtError(ExtError.InternalError, "Invalid Value.asLong() call");
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        default float asFloat() {
-            throw new ExtError(ExtError.InternalError, "Invalid Value.asFloat() call");
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        default double asDouble() {
-            throw new ExtError(ExtError.InternalError, "Invalid Value.asDouble() call");
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        default BigDecimal asDecimal() {
-            throw new ExtError(ExtError.InternalError, "Invalid Value.asDecimal() call");
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        default String asString() {
-            throw new ExtError(ExtError.InternalError, "Invalid Value.asString() call");
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        default byte[] asData() {
-            throw new ExtError(ExtError.InternalError, "Invalid Value.asData() call");
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        default TransitSpec.Value getItem(int idx) {
-            throw new ExtError(ExtError.InternalError, "Invalid Value.getItem() call");
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        default TransitSpec.Value getItem(String name) {
-            throw new ExtError(ExtError.InternalError, "Invalid Value.getItem() call");
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        default String getName(int idx) {
-            throw new ExtError(ExtError.InternalError, "Invalid Value.getName() call");
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        default int itemCount() {
-            throw new ExtError(ExtError.InternalError, "Invalid Value.itemCount() call");
-        }
-    }
-
-    /**
      * Null value implementation
      */
-    static final class NullValue implements BaseValue {
+    static final class NullValue implements TransitSpec.Value {
         /**
          * C-tor
          */
@@ -156,7 +58,7 @@ final class ValueRI {
      * Boolean value implementation
      * @param rawValue raw value
      */
-    static final record BoolValue(boolean rawValue) implements BaseValue {
+    static final record BoolValue(boolean rawValue) implements TransitSpec.Value {
         /**
          * {@inheritDoc}
          */
@@ -176,7 +78,7 @@ final class ValueRI {
      * Int value implementation
      * @param rawValue raw value
      */
-    static final record IntValue(int rawValue) implements BaseValue {
+    static final record IntValue(int rawValue) implements TransitSpec.Value {
         /**
          * {@inheritDoc}
          */
@@ -203,7 +105,7 @@ final class ValueRI {
      * Long value implementation
      * @param rawValue raw value
      */
-    static final record LongValue(long rawValue) implements BaseValue {
+    static final record LongValue(long rawValue) implements TransitSpec.Value {
         /**
          * {@inheritDoc}
          */
@@ -223,7 +125,7 @@ final class ValueRI {
      * Float value implementation
      * @param rawValue raw value
      */
-    static final record FloatValue(float rawValue) implements BaseValue {
+    static final record FloatValue(float rawValue) implements TransitSpec.Value {
         /**
          * {@inheritDoc}
          */
@@ -250,7 +152,7 @@ final class ValueRI {
      * Double value implementation
      * @param rawValue raw value
      */
-    static final record DoubleValue(double rawValue) implements BaseValue {
+    static final record DoubleValue(double rawValue) implements TransitSpec.Value {
         /**
          * {@inheritDoc}
          */
@@ -270,7 +172,7 @@ final class ValueRI {
      * String value implementation
      * @param rawValue raw value
      */
-    static final record StringValue(String rawValue) implements BaseValue {
+    static final record StringValue(String rawValue) implements TransitSpec.Value {
         /**
          * {@inheritDoc}
          */
@@ -301,7 +203,7 @@ final class ValueRI {
      * Binary data value implementation
      * @param rawValue raw value
      */
-    static final record DataValue(byte[] rawValue) implements BaseValue {
+    static final record DataValue(byte[] rawValue) implements TransitSpec.Value {
         /**
          * {@inheritDoc}
          */
@@ -321,7 +223,7 @@ final class ValueRI {
      * Sequence value implementation
      * @param rawValue raw value
      */
-    static final record SequenceValue(TransitSpec.Value[] rawValue) implements BaseValue {
+    static final record SequenceValue(TransitSpec.Value[] rawValue) implements TransitSpec.Value {
         /**
          * {@inheritDoc}
          */
@@ -352,7 +254,7 @@ final class ValueRI {
      * @param lookup valid lookup map or null
      */
     static final record MapValue(String[] keys, TransitSpec.Value[] rawValue, Map<String, TransitSpec.Value> lookup)
-            implements BaseValue {
+            implements TransitSpec.Value {
         public static int HASH_MAP_THRESHOLD = 16;
 
         /**

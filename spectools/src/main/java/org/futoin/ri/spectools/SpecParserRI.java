@@ -18,6 +18,7 @@
 package org.futoin.ri.spectools;
 
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.text.MessageFormat;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -30,7 +31,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.regex.Pattern;
+import org.futoin.api.spec.DateTime;
 import org.futoin.api.spec.IfaceSpec;
 import org.futoin.api.spec.SpecParser;
 import org.futoin.api.spec.TransitSpec;
@@ -45,6 +48,60 @@ import tools.jackson.core.util.JsonRecyclerPools;
  * Standalone spec parser and builder
  */
 public final class SpecParserRI implements SpecParser {
+    /**
+     * Holder for temporary Number in string representation
+     */
+    private abstract static class StringNumberHolder extends Number {
+        /**
+         * Make linter happy.
+         *
+         * @serial exclude
+         */
+        private static final long serialVersionUID = 1L;
+
+        /** C-tor */
+        protected StringNumberHolder() {}
+
+        /**
+         * Return the canonical FTN3 number constraint representation.
+         * @return string representation.
+         */
+        @Override
+        public abstract String toString();
+
+        /**
+         * {@InheritDoc}
+         */
+        @Override
+        public double doubleValue() {
+            throw new IllegalStateException();
+        }
+
+        /**
+         * {@InheritDoc}
+         */
+        @Override
+        public float floatValue() {
+            throw new IllegalStateException();
+        }
+
+        /**
+         * {@InheritDoc}
+         */
+        @Override
+        public int intValue() {
+            throw new IllegalStateException();
+        }
+
+        /**
+         * {@InheritDoc}
+         */
+        @Override
+        public long longValue() {
+            throw new IllegalStateException();
+        }
+    }
+
     // ---
     /** Jackson factory */
     private final JsonFactory jsonFactory;
@@ -291,7 +348,8 @@ public final class SpecParserRI implements SpecParser {
             var m = verRe.matcher(ver);
 
             if (m.matches()) {
-                return new IfaceSpecRI.Version(ver, Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)));
+                return new IfaceSpecRI.Version(
+                        ver, Integer.parseInt(m.group("major")), Integer.parseInt(m.group("minor")));
             } else {
                 addError("invalid iface ''{0}'': ''{1}''", section, ver);
             }
@@ -340,8 +398,8 @@ public final class SpecParserRI implements SpecParser {
             var m = sizeRe.matcher(sizeStr);
 
             if (m.matches()) {
-                var parsed_size = Integer.parseInt(m.group(1));
-                switch (m.group(2)) {
+                var parsed_size = Integer.parseInt(m.group("num"));
+                switch (m.group("unit")) {
                     case "B":
                         break;
                     case "K":
@@ -422,13 +480,18 @@ public final class SpecParserRI implements SpecParser {
                         addError("unsupported number value: ''{0}''", parser.getNumberType());
                         return null;
                 }
-            case VALUE_STRING:
-                try {
-                    return new BigDecimal(parser.getString());
-                } catch (NumberFormatException ex) {
-                    addError("unsupported decimal value for ''{0}'': ''{1}''", prop, parser.getString());
-                    return null;
-                }
+            case VALUE_STRING: {
+                // We need to know the merged type to identify the type of
+                // storage class constraint, either explicit or implicit.
+                // This is available at later stage during type hydration.
+                var value = parser.getString();
+                return new StringNumberHolder() {
+                    @Override
+                    public String toString() {
+                        return value;
+                    }
+                };
+            }
             default:
                 addError("unsupported value for ''{0}''", prop);
                 parser.skipChildren();
@@ -742,16 +805,6 @@ public final class SpecParserRI implements SpecParser {
                         type = null;
                     }
                 }
-            }
-
-            if (min instanceof BigDecimal && (storageClass == null || !(storageClass.min() instanceof BigDecimal))) {
-                addError("unsupported value for ''min''");
-                min = null;
-            }
-
-            if (max instanceof BigDecimal && (storageClass == null || !(storageClass.max() instanceof BigDecimal))) {
-                addError("unsupported value for ''max''");
-                max = null;
             }
 
             popContext();
@@ -1167,6 +1220,32 @@ public final class SpecParserRI implements SpecParser {
     }
 
     /**
+     * Parse integer constraint
+     * @param value current value, nullable
+     * @return instance of decimal or null
+     */
+    private BigDecimal hydrateInteger(String value) {
+        try {
+            return new BigDecimal(new BigInteger(value));
+        } catch (NumberFormatException ex) {
+            throw new IllegalArgumentException();
+        }
+    }
+
+    /**
+     * Parse decimal constraint
+     * @param value current value, nullable
+     * @return instance of decimal or null
+     */
+    private BigDecimal hydrateDecimal(String value) {
+        try {
+            return new BigDecimal(value);
+        } catch (NumberFormatException ex) {
+            throw new IllegalArgumentException();
+        }
+    }
+
+    /**
      * Hydration and freezing of parse-time types
      * @param spec parsed spec
      * @param types parse-time types structure
@@ -1241,6 +1320,66 @@ public final class SpecParserRI implements SpecParser {
                     variation,
                     Optional.empty()));
 
+            // Late handling of String min/max
+            // ---
+
+            var min = typeDef.min().orElse(null);
+            var max = typeDef.max().orElse(null);
+
+            if (mergedTypes.size() == 1 && (min instanceof StringNumberHolder || max instanceof StringNumberHolder)) {
+                var mergedTypeDef = mergedTypes.get(0);
+                var mergeStorageClass = mergedTypeDef.storageClass().orElse(null);
+
+                if (mergeStorageClass == null) {
+                    addError("string ''min'' and ''max'' constraint require storage ''class''");
+                } else {
+                    Function<String, Number> conv = null;
+
+                    switch (mergeStorageClass.value()) {
+                        case TransitSpec.StorageClass.CLASS_date:
+                            conv = DateTime::ofDate;
+                            break;
+                        case TransitSpec.StorageClass.CLASS_time:
+                            conv = DateTime::ofTime;
+                            break;
+                        case TransitSpec.StorageClass.CLASS_timestamp:
+                            conv = DateTime::ofTimestamp;
+                            break;
+                        case TransitSpec.StorageClass.CLASS_duration:
+                            conv = DateTime::ofDuration;
+                            break;
+                        case TransitSpec.StorageClass.CLASS_period:
+                            conv = DateTime::ofPeriod;
+                            break;
+                        default:
+                            if (mergeStorageClass.types().contains(IfaceSpec.TYPE_integer)) {
+                                conv = this::hydrateInteger;
+                            } else if (mergeStorageClass.types().contains(IfaceSpec.TYPE_decimal)) {
+                                conv = this::hydrateDecimal;
+                            } else {
+                                addError("unsupported string ''min/max'' for ''{0}''", mergeStorageClass.value());
+                            }
+                    }
+
+                    if (conv != null) {
+                        if (min != null) {
+                            try {
+                                min = conv.apply(min.toString());
+                            } catch (IllegalArgumentException ex) {
+                                addError("unsupported string value for ''min'': ''{0}''", min.toString());
+                            }
+                        }
+                        if (max != null) {
+                            try {
+                                max = conv.apply(max.toString());
+                            } catch (IllegalArgumentException ex) {
+                                addError("unsupported string value for ''max'': ''{0}''", max.toString());
+                            }
+                        }
+                    }
+                }
+            }
+
             popContext();
 
             // In-place replacement
@@ -1251,8 +1390,8 @@ public final class SpecParserRI implements SpecParser {
                             typeName,
                             typeDef.itemOrder(),
                             baseType,
-                            typeDef.min(),
-                            typeDef.max(),
+                            Optional.ofNullable(min),
+                            Optional.ofNullable(max),
                             typeDef.storageClass(),
                             typeDef.minlen(),
                             typeDef.maxlen(),
@@ -1559,7 +1698,7 @@ public final class SpecParserRI implements SpecParser {
                         return;
                     }
 
-                    if (!storageClass.type().equals(base_type)) {
+                    if (!storageClass.types().contains(base_type)) {
                         addError(
                                 "storage ''class'' of ''{0}'' cannot be used with type of ''{1}''",
                                 storageClass.value(), base_type);
@@ -1730,6 +1869,7 @@ public final class SpecParserRI implements SpecParser {
                         }
                         break;
                     case IfaceSpec.TYPE_decimal:
+                    case IfaceSpec.TYPE_datetime:
                         if (!mergedTypeDef.storageClass().isPresent()) {
                             addError("''TYPE_decimal'' require ''class''");
                         }
@@ -2068,6 +2208,7 @@ public final class SpecParserRI implements SpecParser {
                         case IfaceSpec.TYPE_enum:
                         case IfaceSpec.TYPE_set:
                             check_items = true;
+                            check_class = true;
                             break;
                         case IfaceSpec.TYPE_string:
                             check_minmaxlen = true;

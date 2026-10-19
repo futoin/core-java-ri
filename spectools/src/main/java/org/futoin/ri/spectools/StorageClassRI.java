@@ -23,6 +23,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Pattern;
 import org.futoin.api.spec.TransitSpec;
 import org.futoin.api.spec.TypeSpec;
@@ -67,15 +68,15 @@ final class StorageClassRI {
         var m = reDecimalStorageClass.matcher(name);
 
         if (m.matches()) {
-            var precision = Integer.parseInt(m.group(1));
-            var scale = Integer.parseInt(m.group(2));
+            var precision = Integer.parseInt(m.group("p"));
+            var scale = Integer.parseInt(m.group("s"));
             var intMax = new BigInteger("9".repeat(precision));
             var max = new BigDecimal(intMax, scale);
             var min = max.negate();
 
             return new NumberStorageClass(
                     name,
-                    TypeSpec.TYPE_decimal,
+                    Set.of(TypeSpec.TYPE_decimal),
                     TransitSpec.Value.StorageType.T_decimal,
                     min,
                     max,
@@ -90,7 +91,7 @@ final class StorageClassRI {
     /**
      * Common storage class description for Numbers
      * @param value original constraint text
-     * @param type FTN3 type
+     * @param types FTN3 type
      * @param storageType storage type
      * @param min min value for storage
      * @param max max value for storage
@@ -100,7 +101,7 @@ final class StorageClassRI {
      */
     public static record NumberStorageClass(
             String value,
-            String type,
+            Set<String> types,
             TransitSpec.Value.StorageType storageType,
             Number min,
             Number max,
@@ -115,7 +116,7 @@ final class StorageClassRI {
         public NumberStorageClass(DefaultClasses type) {
             this(
                     type.name,
-                    type.type,
+                    type.types,
                     type.storageType,
                     type.min,
                     type.max,

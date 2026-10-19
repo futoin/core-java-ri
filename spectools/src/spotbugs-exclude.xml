@@ -5,4 +5,13 @@
     <Method name="asData" />
     <Bug code="EI" />
   </Match>
+  <Match>
+    <Class name="org.futoin.ri.spectools.StorageClassRI$NumberStorageClass" />
+    <Method name="types" />
+    <Bug code="EI" />
+  </Match>
+  <Match>
+    <Class name="org.futoin.ri.spectools.StorageClassRI$NumberStorageClass" />
+    <Bug code="EI2" />
+  </Match>
 </FindBugsFilter>

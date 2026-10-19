@@ -128,13 +128,30 @@ class SpecParserRITest {
                     "type": "enum",
                     "items": [123, "Some Value"]
                 },
-                "CustomEnum": {
+                "CustomEnumInt": {
+                    "type": "enum",
+                    "items": [123, "Some Value"],
+                    "class": "uint32"
+                },
+                "CustomSet": {
                     "type": "set",
                     "items": [123, "Some Value", 345]
                 },
+                "CustomBitSet": {
+                    "type": "set",
+                    "items": [123, "Some Value", 345],
+                    "class": "bitset"
+                },
+                "CustomSetIntArray": {
+                    "type": "set",
+                    "items": [123, "Some Value", 345],
+                    "class": "uint8"
+                },
                 "CustomDecimal": {
                     "type": "decimal",
-                    "class": "10.3"
+                    "class": "10.3",
+                    "min": "1.0",
+                    "max": "30.0"
                 }
             },
             "funcs": {
@@ -244,7 +261,7 @@ class SpecParserRITest {
         assertThat(ifaceSpec.ftn3rev())
                 .hasValueSatisfying(v -> assertThat(v.text()).isEqualTo("1.10"));
         assertThat(ifaceSpec.types()).hasValueSatisfying(map -> {
-            assertThat(map).hasSize(11);
+            assertThat(map).hasSize(15);
             assertThat(map.get("CustomInteger").min().get()).isEqualTo(1);
             assertThat(map.get("CustomInteger").max().get()).isEqualTo(1000000000000L);
             assertThat(map.get("CustomDouble").min().get()).isEqualTo(1.23);
@@ -261,7 +278,8 @@ class SpecParserRITest {
                             .optional())
                     .isTrue();
             assertThat(map.get("CustomEnum").items().get().get(1)).isInstanceOf(ValueRI.StringValue.class);
-            assertThat(map.get("CustomDecimal").storageClass().get().type()).isEqualTo("decimal");
+            assertThat(map.get("CustomDecimal").storageClass().get().types().contains("decimal"))
+                    .isTrue();
             assertThat(map.get("CustomDecimal").storageClass().get().precision().get())
                     .isEqualTo(10);
             assertThat(map.get("CustomDecimal").storageClass().get().scale().get())
@@ -752,13 +770,8 @@ class SpecParserRITest {
             "spec:funcs[f2]: prop 'maxrspsize' has invalid format",
             "spec:funcs[f2]: prop 'heavy' can be set only to 'true'",
             "spec:funcs[f2]: Unknown FTN3 func property: 'unknown_key'",
-            "spec:types[T1]: unsupported value for 'min'",
-            "spec:types[T1max]: unsupported value for 'max'",
             "spec:types[T1maxtrue]: unsupported value for 'max'",
-            "spec:types[T1maxstr]: unsupported decimal value for 'max': 'invalid decimal'",
             "spec:types[T2]: unsupported value for 'minlen'",
-            "spec:types[T3min]: unsupported value for 'min'",
-            "spec:types[T3max]: unsupported value for 'max'",
             "spec:types[T5]: prop 'class' is not string",
             "spec:types[T5]: unsupported value 'unsupported' in 'class'",
         });
@@ -979,6 +992,97 @@ class SpecParserRITest {
             "spec:types[Tsamples]: type constraints are not allowed on type variation",
             "spec:types[Tclass]: type constraints are not allowed on type variation",
         });
+        assertNull(ifaceSpec);
+    }
+
+    @Test
+    void stringMinMax() {
+        var outErrors = new ArrayList<String>();
+        var ifaceSpec = parser.parse("""
+        {
+            "iface": "com.example.test",
+            "version": "1.23",
+            "ftn3rev": "1.10",
+            "types": {
+                "StringMin": {
+                    "type": "string",
+                    "min": "1"
+                },
+                "StringMax": {
+                    "type": "string",
+                    "max": "1"
+                },
+                "IntMin": {
+                    "type": "integer",
+                    "min": "1"
+                },
+                "IntMax": {
+                    "type": "integer",
+                    "max": "1"
+                },
+                "IntMinMaxWrong": {
+                    "type": "integer",
+                    "min": "1.0",
+                    "max": "1.0"
+                },
+                "FloatMinMaxWrong": {
+                    "type": "number",
+                    "min": "str",
+                    "max": "str"
+                },
+                "DecimalMinMaxWrong": {
+                    "type": "decimal",
+                    "min": "str",
+                    "max": "str",
+                    "class": "10.2"
+                },
+                "TestDate": {
+                    "type": "datetime",
+                    "class": "date",
+                    "min": "1901-01-01"
+                },
+                "TestTime": {
+                    "type": "datetime",
+                    "class": "time",
+                    "min": "06:00:00",
+                    "max": "18:00:00"
+                },
+                "TimestampWrong": {
+                    "type": "datetime",
+                    "class": "timestamp",
+                    "min": "1901-01-01T06:00:00Z",
+                    "max": "18:00:00"
+                },
+                "DurationWrong": {
+                    "type": "datetime",
+                    "class": "duration",
+                    "min": "PT20S",
+                    "max": "18:00:00"
+                },
+                "PeriodWrong": {
+                    "type": "datetime",
+                    "class": "period",
+                    "min": "PT20S",
+                    "max": "1901-01-01T06:00:00Z/1901-01-01T18:00:00Z"
+                }
+            }
+        }
+        """, (errs) -> outErrors.addAll(errs)).orElse(null);
+
+        assertFalse(outErrors.isEmpty());
+        assertThat(outErrors.stream().toArray()).usingRecursiveComparison().isEqualTo(new String[] {
+            "spec:types[StringMin]: string 'min' and 'max' constraint require storage 'class'",
+            "spec:types[StringMax]: string 'min' and 'max' constraint require storage 'class'",
+            "spec:types[IntMinMaxWrong]: unsupported string value for 'min': '1.0'",
+            "spec:types[IntMinMaxWrong]: unsupported string value for 'max': '1.0'",
+            "spec:types[FloatMinMaxWrong]: unsupported string 'min/max' for 'float32'",
+            "spec:types[DecimalMinMaxWrong]: unsupported string value for 'min': 'str'",
+            "spec:types[DecimalMinMaxWrong]: unsupported string value for 'max': 'str'",
+            "spec:types[TimestampWrong]: unsupported string value for 'max': '18:00:00'",
+            "spec:types[DurationWrong]: unsupported string value for 'max': '18:00:00'",
+            "spec:types[PeriodWrong]: unsupported string value for 'min': 'PT20S'",
+        });
+
         assertNull(ifaceSpec);
     }
 

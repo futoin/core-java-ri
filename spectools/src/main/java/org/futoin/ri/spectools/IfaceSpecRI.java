@@ -241,15 +241,11 @@ public final record IfaceSpecRI(
 
         /** Builtin "integer" type instance */
         public static final Type TypeInteger = new Type(
-                BUILTIN_IFACEVER,
-                TYPE_integer,
-                new StorageClassRI.NumberStorageClass(TransitSpec.StorageClass.DefaultClasses.INT32));
+                BUILTIN_IFACEVER, TYPE_integer, StorageClassRI.getStorageClass(TransitSpec.StorageClass.CLASS_int32));
 
         /** Builtin "number" type instance */
         public static final Type TypeNumber = new Type(
-                BUILTIN_IFACEVER,
-                TYPE_number,
-                new StorageClassRI.NumberStorageClass(TransitSpec.StorageClass.DefaultClasses.FLOAT32));
+                BUILTIN_IFACEVER, TYPE_number, StorageClassRI.getStorageClass(TransitSpec.StorageClass.CLASS_float32));
 
         /** Builtin "decimal" type instance */
         public static final Type TypeDecimal = new Type(BUILTIN_IFACEVER, TYPE_decimal);
@@ -264,13 +260,18 @@ public final record IfaceSpecRI(
         public static final Type TypeArray = new Type(BUILTIN_IFACEVER, TYPE_array);
 
         /** Builtin "enum" type instance */
-        public static final Type TypeEnum = new Type(BUILTIN_IFACEVER, TYPE_enum);
+        public static final Type TypeEnum = new Type(
+                BUILTIN_IFACEVER, TYPE_enum, StorageClassRI.getStorageClass(TransitSpec.StorageClass.CLASS_string));
 
         /** Builtin "set" type instance */
-        public static final Type TypeSet = new Type(BUILTIN_IFACEVER, TYPE_set);
+        public static final Type TypeSet = new Type(
+                BUILTIN_IFACEVER, TYPE_set, StorageClassRI.getStorageClass(TransitSpec.StorageClass.CLASS_string));
 
         /** Builtin "data" type instance */
         public static final Type TypeData = new Type(BUILTIN_IFACEVER, TYPE_data);
+
+        /** Builtin "datetime" type instance */
+        public static final Type TypeDatetime = new Type(BUILTIN_IFACEVER, TYPE_datetime);
 
         /**
          * Get Built-in type by name.
@@ -301,6 +302,8 @@ public final record IfaceSpecRI(
                     return TypeSet;
                 case TYPE_data:
                     return TypeData;
+                case TYPE_datetime:
+                    return TypeDatetime;
                 default:
                     return null;
             }
