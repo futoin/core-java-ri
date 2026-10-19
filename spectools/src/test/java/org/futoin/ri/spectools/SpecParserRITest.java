@@ -100,6 +100,7 @@ class SpecParserRITest {
                 },
                 "CustomMapElements": {
                     "type": "map",
+                    "keytype": "CustomString",
                     "elemtype": ["CustomInteger", "CustomString"]
                 },
                 "CustomMapFields": {
@@ -152,6 +153,18 @@ class SpecParserRITest {
                     "class": "10.3",
                     "min": "1.0",
                     "max": "30.0"
+                },
+                "KeyTypeEnum" : {
+                    "type": "enum",
+                    "items": [123, "Item"]
+                },
+                "KeyTypeStr" : {
+                    "type": "string",
+                    "regex": "^abc"
+                },
+                "MapKeyType" : {
+                    "type": "map",
+                    "keytype": ["KeyTypeEnum", "KeyTypeStr"]
                 }
             },
             "funcs": {
@@ -261,7 +274,7 @@ class SpecParserRITest {
         assertThat(ifaceSpec.ftn3rev())
                 .hasValueSatisfying(v -> assertThat(v.text()).isEqualTo("1.10"));
         assertThat(ifaceSpec.types()).hasValueSatisfying(map -> {
-            assertThat(map).hasSize(15);
+            assertThat(map).hasSize(18);
             assertThat(map.get("CustomInteger").min().get()).isEqualTo(1);
             assertThat(map.get("CustomInteger").max().get()).isEqualTo(1000000000000L);
             assertThat(map.get("CustomDouble").min().get()).isEqualTo(1.23);
@@ -958,6 +971,10 @@ class SpecParserRITest {
                     "type": "TV",
                     "items": [ "SomeItem" ]
                 },
+                "Tkeytype": {
+                    "type": "TV",
+                    "keytype": "number"
+                },
                 "Telemtype": {
                     "type": "TV",
                     "elemtype": "number"
@@ -987,6 +1004,7 @@ class SpecParserRITest {
             "spec:types[Tmaxlen]: type constraints are not allowed on type variation",
             "spec:types[Tfields]: type constraints are not allowed on type variation",
             "spec:types[Titems]: type constraints are not allowed on type variation",
+            "spec:types[Tkeytype]: type constraints are not allowed on type variation",
             "spec:types[Telemtype]: type constraints are not allowed on type variation",
             "spec:types[Tregex]: type constraints are not allowed on type variation",
             "spec:types[Tsamples]: type constraints are not allowed on type variation",
@@ -2276,6 +2294,10 @@ class SpecParserRITest {
                 "TdecimalMinlen": {
                     "type": "decimal",
                     "minlen": 1
+                },
+                "Tkeytype": {
+                    "type": "map",
+                    "keytype": "string"
                 }
             },
             "funcs": {
@@ -2323,6 +2345,7 @@ class SpecParserRITest {
             "spec: 'minlen'/'maxlen' for 'map' type requires FTN3 rev 1.10 or above",
             "spec: 'data' binary type requires 'BinaryData' constraint before FTN3 rev 1.10",
             "spec: 'decimal' type requires FTN3 rev 1.10 or above",
+            "spec: 'keytype' in 'map' requires FTN3 rev 1.10 or above",
             "spec: 'data' type requires FTN3 rev 1.9 or above",
         });
 
@@ -2406,6 +2429,10 @@ class SpecParserRITest {
                 "TdecimalMinlen": {
                     "type": "decimal",
                     "minlen": 1
+                },
+                "Tkeytype": {
+                    "type": "map",
+                    "keytype": "string"
                 }
             },
             "events": {
@@ -2462,6 +2489,7 @@ class SpecParserRITest {
             "spec: 'events' section requires FTN3 rev 1.10 or above",
             "spec: 'data' binary type requires 'BinaryData' constraint before FTN3 rev 1.10",
             "spec: 'decimal' type requires FTN3 rev 1.10 or above",
+            "spec: 'keytype' in 'map' requires FTN3 rev 1.10 or above",
         });
 
         assertNull(ifaceSpec);
@@ -2534,6 +2562,7 @@ class SpecParserRITest {
                 },
                 "T14": {
                     "type": "TMapFields",
+                    "keytype": "string",
                     "elemtype": "integer"
                 },
                 "T15": {
@@ -2574,6 +2603,10 @@ class SpecParserRITest {
                     "class": "3.1",
                     "min": "-99.9",
                     "max": "99.9"
+                },
+                "KetTypeInt": {
+                    "type": "array",
+                    "keytype": "integer"
                 }
             },
             "events": {
@@ -2628,6 +2661,7 @@ class SpecParserRITest {
             "spec:types[T8]: 'items' is supported only for 'enum' and 'set'",
             "spec:types[T9]: 'enum' and 'set' require 'items'",
             "spec:types[T10]: 'enum' and 'set' require 'items'",
+            "spec:types[T14]: 'map' constraint 'fields' cannot be used with 'keytype'",
             "spec:types[T14]: 'map' constraint 'fields' cannot be used with 'elemtype'",
             "spec:types[T15]: 'map' constraint 'fields' cannot be used with 'minlen'",
             "spec:types[T16]: 'map' constraint 'fields' cannot be used with 'maxlen'",
@@ -2640,6 +2674,8 @@ class SpecParserRITest {
             "spec:types[TdecimalMinlen]: 'TYPE_decimal' require 'class'",
             "spec:types[MinMaxOutsideClass]: 'min' constraint cannot be less than storage 'class' min value",
             "spec:types[MinMaxOutsideClass]: 'max' constraint cannot be greater than storage 'class' max value",
+            "spec:types[KetTypeInt]: 'keytype' base type can be either 'string' or ``enum``",
+            "spec:types[KetTypeInt]: 'keytype' is supported only for 'map'",
             "spec:events[e1]: prop 'rawupload' cannot be used with 'params'",
             "spec:events[e1]: prop 'rawresult' cannot be used with 'result'",
             "spec:events[e1]: prop 'result' is not allowed for events",

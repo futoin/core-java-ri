@@ -631,6 +631,7 @@ public final class SpecParserRI implements SpecParser {
             Integer maxlen = null;
             String regex = null;
             Set<String> samples = null;
+            IfaceSpec.Type keytype = null;
             IfaceSpec.Type elemtype = null;
             Map<String, IfaceSpec.Type.Field> fields = null;
             List<TransitSpec.Value> items = null;
@@ -691,6 +692,9 @@ public final class SpecParserRI implements SpecParser {
                             } else {
                                 parser.skipChildren();
                             }
+                            break;
+                        case "keytype":
+                            keytype = parseTypeVariation(typeProp);
                             break;
                         case "elemtype":
                             elemtype = parseTypeVariation(typeProp);
@@ -823,6 +827,7 @@ public final class SpecParserRI implements SpecParser {
                             Optional.ofNullable(maxlen),
                             Optional.ofNullable(regex),
                             Optional.ofNullable(samples),
+                            Optional.ofNullable(keytype),
                             Optional.ofNullable(elemtype),
                             Optional.ofNullable(fields),
                             Optional.ofNullable(items),
@@ -1265,6 +1270,14 @@ public final class SpecParserRI implements SpecParser {
                 variation = Optional.of(hydrateVariation(spec, variation.get()));
             }
 
+            // Key type
+            // ---
+            var keytype = typeDef.keytype();
+
+            if (keytype.isPresent()) {
+                keytype = Optional.ofNullable(hydrateTypeRef(spec, keytype.get()));
+            }
+
             // Element type
             // ---
             var elemtype = typeDef.elemtype();
@@ -1313,6 +1326,7 @@ public final class SpecParserRI implements SpecParser {
                     typeDef.maxlen(),
                     typeDef.regex(),
                     typeDef.samples(),
+                    keytype,
                     elemtype,
                     fields,
                     items,
@@ -1397,6 +1411,7 @@ public final class SpecParserRI implements SpecParser {
                             typeDef.maxlen(),
                             typeDef.regex(),
                             typeDef.samples(),
+                            keytype,
                             elemtype,
                             fields,
                             items,
@@ -1567,6 +1582,7 @@ public final class SpecParserRI implements SpecParser {
             boolean have_type_variations = false;
             boolean have_string_minmaxlen = false;
             boolean have_string_samples = false;
+            boolean have_map_keytype = false;
             boolean have_map_elemtype = false;
             boolean have_map_minmaxlen = false;
             boolean have_seclvl = false;
@@ -1651,6 +1667,9 @@ public final class SpecParserRI implements SpecParser {
                     fields.forEach((m, f) -> {
                         inspect_type.accept(f.type());
                     });
+                });
+                typeDef.keytype().ifPresent(keytype -> {
+                    inspect_type.accept(keytype);
                 });
                 typeDef.elemtype().ifPresent(elemtype -> {
                     inspect_type.accept(elemtype);
@@ -1801,6 +1820,34 @@ public final class SpecParserRI implements SpecParser {
                     }
                 }
 
+                var keytype = mergedTypeDef.keytype().orElse(null);
+
+                if (keytype != null) {
+                    if (base_type == null) {
+                        addError("type constraints are not allowed on type variation");
+                        popContext();
+                        return;
+                    }
+
+                    for (var kt : buildBaseTypeVariants(keytype)) {
+                        switch (kt.itemName()) {
+                            case IfaceSpec.TYPE_string:
+                            case IfaceSpec.TYPE_enum:
+                                break;
+                            default:
+                                addError("''keytype'' base type can be either ''string'' or ``enum``");
+                        }
+                    }
+
+                    switch (base_type) {
+                        case IfaceSpec.TYPE_map:
+                            state.have_map_keytype = true;
+                            break;
+                        default:
+                            addError("''keytype'' is supported only for ''map''");
+                    }
+                }
+
                 if (mergedTypeDef.elemtype().isPresent()) {
                     if (base_type == null) {
                         addError("type constraints are not allowed on type variation");
@@ -1857,6 +1904,9 @@ public final class SpecParserRI implements SpecParser {
                         }
                         */
                         if (mergedTypeDef.fields().isPresent()) {
+                            if (mergedTypeDef.keytype().isPresent()) {
+                                addError("''map'' constraint ''fields'' cannot be used with ''keytype''");
+                            }
                             if (mergedTypeDef.elemtype().isPresent()) {
                                 addError("''map'' constraint ''fields'' cannot be used with ''elemtype''");
                             }
@@ -1969,6 +2019,10 @@ public final class SpecParserRI implements SpecParser {
 
             if (type_names.contains(IfaceSpec.TYPE_decimal)) {
                 addError("''decimal'' type requires FTN3 rev 1.10 or above");
+            }
+
+            if (state.have_map_keytype) {
+                addError("''keytype'' in ''map'' requires FTN3 rev 1.10 or above");
             }
         }
 
@@ -2183,6 +2237,7 @@ public final class SpecParserRI implements SpecParser {
                     var check_regex = false;
                     var check_fields = false;
                     var check_items = false;
+                    var check_keytype = false;
                     var check_elemtype = false;
                     var check_class = false;
 
@@ -2196,6 +2251,7 @@ public final class SpecParserRI implements SpecParser {
                             break;
                         case IfaceSpec.TYPE_map:
                             check_fields = true;
+                            check_keytype = true;
                             check_elemtype = true;
                             check_minmaxlen = true;
                             break;
@@ -2400,6 +2456,19 @@ public final class SpecParserRI implements SpecParser {
                         }
                     }
 
+                    if (check_keytype) {
+                        var baseKey = baseType.keytype().orElse(IfaceSpecRI.Type.TypeString);
+                        var derivedKey = derivedType.keytype().orElse(null);
+
+                        if (derivedKey != null) {
+                            pushContext("keytype");
+                            if (!checkTypeCompat(derivedKey, baseKey, inResult)) {
+                                check_failed = true;
+                            }
+                            popContext();
+                        }
+                    }
+
                     if (check_elemtype) {
                         var baseElem = baseType.elemtype().orElse(null);
                         var derivedElem = derivedType.elemtype().orElse(null);
@@ -2410,9 +2479,11 @@ public final class SpecParserRI implements SpecParser {
                                 check_failed = true;
                             }
                         } else if (derivedElem != null) {
+                            pushContext("elemtype");
                             if (!checkTypeCompat(derivedElem, baseElem, inResult)) {
                                 check_failed = true;
                             }
+                            popContext();
                         }
                     }
 
@@ -2478,6 +2549,7 @@ public final class SpecParserRI implements SpecParser {
                 String regex = null;
                 Set<String> samples = null;
                 Map<String, IfaceSpec.Type.Field> fields = null;
+                IfaceSpec.Type keytype = null;
                 IfaceSpec.Type elemtype = null;
                 List<TransitSpec.Value> items = null;
 
@@ -2509,6 +2581,9 @@ public final class SpecParserRI implements SpecParser {
                     if (samples == null && t.samples().isPresent()) {
                         samples = t.samples().get();
                     }
+                    if (keytype == null && t.keytype().isPresent()) {
+                        keytype = t.keytype().get();
+                    }
                     if (elemtype == null && t.elemtype().isPresent()) {
                         elemtype = t.elemtype().get();
                     }
@@ -2533,6 +2608,7 @@ public final class SpecParserRI implements SpecParser {
                         Optional.ofNullable(maxlen),
                         Optional.ofNullable(regex),
                         Optional.ofNullable(samples),
+                        Optional.ofNullable(keytype),
                         Optional.ofNullable(elemtype),
                         Optional.ofNullable(fields),
                         Optional.ofNullable(items),

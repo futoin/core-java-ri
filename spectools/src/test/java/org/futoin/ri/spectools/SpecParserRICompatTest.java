@@ -179,7 +179,7 @@ class SpecToolRICompatTest {
         {
             "iface": "com.example.test",
             "version": "1.2",
-            "ftn3rev": "1.9",
+            "ftn3rev": "1.10",
             "imports": [
                 "com.example.import:1.0"
             ],
@@ -226,7 +226,8 @@ class SpecToolRICompatTest {
                     "elemtype": "NewInt"
                 },
                 "NewVarElemMap": {
-                    "type": "map",
+                    "type": "NewElemMap",
+                    "keytype": "string",
                     "elemtype": [ "NewInt", "NewString"]
                 },
                 "NewArray": {
@@ -303,7 +304,7 @@ class SpecToolRICompatTest {
         {
             "iface": "com.example.test",
             "version": "1.2",
-            "ftn3rev": "1.9",
+            "ftn3rev": "1.10",
             "imports": [
                 "com.example.import:1.0"
             ],
@@ -695,13 +696,13 @@ class SpecToolRICompatTest {
             "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_map]: original type has 'max' constraint",
             "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_map]: not compatible base type",
             "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_map]: not compatible base type",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_array]: original type has 'min' constraint",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_array]: original type has 'max' constraint",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_array]:elemtype: original type has 'min' constraint",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_array]:elemtype: original type has 'max' constraint",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_array]:elemtype: not compatible base type",
             "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_array]: not compatible base type",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_array]: not compatible base type",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_elem_map]: original type has 'min' constraint",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_elem_map]: original type has 'max' constraint",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_elem_map]: not compatible base type",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_elem_map]:elemtype: original type has 'min' constraint",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_elem_map]:elemtype: original type has 'max' constraint",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_elem_map]:elemtype: not compatible base type",
             "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_elem_map]: not compatible base type",
             "spec:compat[com.example.test:1.1]:funcs[customResult]:result: not compatible base type",
         });
@@ -761,6 +762,7 @@ class SpecToolRICompatTest {
                 },
                 "NewVarElemMap": {
                     "type": "map",
+                    "keytype": "NewString",
                     "elemtype": [ "NewInt", "NewString"]
                 },
                 "NewArray": {
@@ -856,15 +858,19 @@ class SpecToolRICompatTest {
             "spec:compat[com.example.test:1.1]:funcs[customFunc]:params[param_map]: not compatible base type",
             "spec:compat[com.example.test:1.1]:funcs[customFunc]:params[param_map]: derived type 'field_new' field must be optional",
             "spec:compat[com.example.test:1.1]:funcs[customFunc]:params[param_map]: not compatible base type",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:params[param_elem_map]: derived type has more restrictive 'min'",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:params[param_elem_map]: derived type has more restrictive 'max'",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:params[param_elem_map]: not compatible base type",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:params[param_elem_map]:keytype: derived type has 'minlen' constraint",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:params[param_elem_map]:keytype: derived type has 'maxlen' constraint",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:params[param_elem_map]:keytype: derived type has 'regex' constraint",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:params[param_elem_map]:keytype: not compatible base type",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:params[param_elem_map]:elemtype: derived type has more restrictive 'min'",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:params[param_elem_map]:elemtype: derived type has more restrictive 'max'",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:params[param_elem_map]:elemtype: not compatible base type",
             "spec:compat[com.example.test:1.1]:funcs[customFunc]:params[param_elem_map]: not compatible base type",
             "spec:compat[com.example.test:1.1]:funcs[customFunc]:params[param_array]: derived type has more restrictive 'minlen'",
             "spec:compat[com.example.test:1.1]:funcs[customFunc]:params[param_array]: derived type has more restrictive 'maxlen'",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:params[param_array]: derived type has more restrictive 'min'",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:params[param_array]: derived type has more restrictive 'max'",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:params[param_array]: not compatible base type",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:params[param_array]:elemtype: derived type has more restrictive 'min'",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:params[param_array]:elemtype: derived type has more restrictive 'max'",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:params[param_array]:elemtype: not compatible base type",
             "spec:compat[com.example.test:1.1]:funcs[customFunc]:params[param_array]: not compatible base type",
             "spec:compat[com.example.test:1.1]:funcs[customFunc]:params[param_new_items]: derived interface has different order of 'items'",
             "spec:compat[com.example.test:1.1]:funcs[customFunc]:params[param_new_items]: not compatible base type",
