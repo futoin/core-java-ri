@@ -17,6 +17,7 @@
 
 package org.futoin.ri.spectools;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
@@ -52,6 +53,13 @@ final class ValueRI {
         public boolean isNull() {
             return true;
         }
+
+        /**
+         * {@inheritDoc}
+         */
+        public String toString() {
+            return "(null)";
+        }
     }
 
     /**
@@ -71,6 +79,13 @@ final class ValueRI {
          */
         public boolean asBool() {
             return rawValue;
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        public String toString() {
+            return Boolean.toString(rawValue);
         }
     }
 
@@ -99,6 +114,13 @@ final class ValueRI {
         public long asLong() {
             return rawValue;
         }
+
+        /**
+         * {@inheritDoc}
+         */
+        public String toString() {
+            return Integer.toString(rawValue);
+        }
     }
 
     /**
@@ -118,6 +140,13 @@ final class ValueRI {
          */
         public long asLong() {
             return rawValue;
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        public String toString() {
+            return Long.toString(rawValue);
         }
     }
 
@@ -146,6 +175,13 @@ final class ValueRI {
         public double asDouble() {
             return rawValue;
         }
+
+        /**
+         * {@inheritDoc}
+         */
+        public String toString() {
+            return Float.toString(rawValue);
+        }
     }
 
     /**
@@ -165,6 +201,13 @@ final class ValueRI {
          */
         public double asDouble() {
             return rawValue;
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        public String toString() {
+            return Double.toString(rawValue);
         }
     }
 
@@ -197,6 +240,13 @@ final class ValueRI {
                 return Base64.getDecoder().decode(rawValue);
             }
         }
+
+        /**
+         * {@inheritDoc}
+         */
+        public String toString() {
+            return rawValue;
+        }
     }
 
     /**
@@ -216,6 +266,13 @@ final class ValueRI {
          */
         public byte[] asData() {
             return rawValue;
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        public String toString() {
+            return new String(Base64.getUrlEncoder().encode(rawValue), StandardCharsets.UTF_8);
         }
     }
 
@@ -243,6 +300,19 @@ final class ValueRI {
          */
         public int itemCount() {
             return rawValue.length;
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        public String toString() {
+            var sb = new StringBuilder();
+            sb.append("[");
+            for (int i = 0, c = rawValue.length; i < c; ++i) {
+                sb.append(rawValue[i].toString());
+            }
+            sb.append("]");
+            return sb.toString();
         }
     }
 
@@ -309,7 +379,7 @@ final class ValueRI {
          * {@inheritDoc}
          */
         public StorageType storageType() {
-            return StorageType.T_seq;
+            return StorageType.T_map;
         }
 
         /**
@@ -350,6 +420,21 @@ final class ValueRI {
          */
         public int itemCount() {
             return rawValue.length;
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        public String toString() {
+            var sb = new StringBuilder();
+            sb.append("[");
+            for (int i = 0, c = rawValue.length; i < c; ++i) {
+                sb.append(keys[i]);
+                sb.append(":");
+                sb.append(rawValue[i].toString());
+            }
+            sb.append("]");
+            return sb.toString();
         }
     }
 }

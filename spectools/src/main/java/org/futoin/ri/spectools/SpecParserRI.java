@@ -17,11 +17,15 @@
 
 package org.futoin.ri.spectools;
 
+import java.io.CharArrayWriter;
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.text.MessageFormat;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -30,17 +34,22 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import org.futoin.api.Error;
 import org.futoin.api.spec.DateTime;
 import org.futoin.api.spec.IfaceSpec;
 import org.futoin.api.spec.SpecParser;
 import org.futoin.api.spec.TransitSpec;
 import org.futoin.api.spec.ValidationError;
+import tools.jackson.core.JsonGenerator;
 import tools.jackson.core.JsonParser;
 import tools.jackson.core.JsonToken;
 import tools.jackson.core.ObjectReadContext;
+import tools.jackson.core.ObjectWriteContext;
 import tools.jackson.core.json.JsonFactory;
 import tools.jackson.core.util.JsonRecyclerPools;
 
@@ -201,6 +210,7 @@ public final class SpecParserRI implements SpecParser {
         IfaceSpec inherit = null;
         List<IfaceSpec> imports = null;
         Set<String> requires = null;
+        String sig = null;
 
         try (var currentParser = jsonFactory.createParser(ObjectReadContext.empty(), rawJson)) {
             parser = currentParser;
@@ -300,6 +310,9 @@ public final class SpecParserRI implements SpecParser {
                             parser.skipChildren();
                         }
                         break;
+                    case "sig":
+                        sig = parseStringProp(section);
+                        break;
                     default:
                         addError("unknown FTN3 spec section: ''{0}''", section);
                         parser.skipChildren();
@@ -324,7 +337,8 @@ public final class SpecParserRI implements SpecParser {
                     Optional.ofNullable(desc),
                     Optional.ofNullable(inherit),
                     Optional.ofNullable(imports),
-                    Optional.ofNullable(requires));
+                    Optional.ofNullable(requires),
+                    Optional.ofNullable(sig));
 
             return hydrate(spec);
         } finally {
@@ -422,6 +436,21 @@ public final class SpecParserRI implements SpecParser {
     }
 
     /**
+     * Get normalize message size
+     * @param size in bytes
+     * @return size string
+     */
+    private String sizeToString(int size) {
+        if ((size % (1024 * 1024)) == 0) {
+            return String.format("%dM", (size / (1024 * 1024)));
+        } else if ((size % 1024) == 0) {
+            return String.format("%dK", (size / 1024));
+        } else {
+            return String.format("%dB", size);
+        }
+    }
+
+    /**
      * Parse boolean property
      * @param prop property name
      * @return true or null
@@ -454,6 +483,18 @@ public final class SpecParserRI implements SpecParser {
                 addError("unsupported value for ''{0}''", prop);
                 parser.skipChildren();
                 return null;
+        }
+    }
+
+    /**
+     * Parse "itemOrder" according to identified required value.
+     * @param required the current expected value
+     */
+    private void parseItemOrder(int required) {
+        var size = parseInteger("itemOrder");
+
+        if (size == null || size != required) {
+            addError("Invalid ''itemOrder''");
         }
     }
 
@@ -554,6 +595,66 @@ public final class SpecParserRI implements SpecParser {
     }
 
     /**
+     * Write value
+     * @param g JSON generator
+     * @param value to write
+     */
+    private void writeValue(JsonGenerator g, TransitSpec.Value value) {
+        switch (value.storageType()) {
+            case T_bool:
+                g.writeBoolean(value.asBool());
+                break;
+            case T_int:
+                g.writeNumber(value.asInt());
+                break;
+            case T_long:
+                g.writeNumber(value.asLong());
+                break;
+            case T_float:
+                g.writeNumber(value.asFloat());
+                break;
+            case T_double:
+                g.writeNumber(value.asDouble());
+                break;
+            case T_decimal:
+                g.writeString(value.asString());
+                break;
+            case T_string:
+                g.writeString(value.asString());
+                break;
+            case T_map:
+                g.writeStartObject();
+                for (int i = 0, c = value.itemCount(); i < c; ++i) {
+                    g.writeName(value.getName(i));
+                    writeValue(g, value.getItem(i));
+                }
+                g.writeEndObject();
+                break;
+            case T_seq:
+                g.writeStartArray();
+                for (int i = 0, c = value.itemCount(); i < c; ++i) {
+                    writeValue(g, value.getItem(i));
+                }
+                g.writeEndArray();
+                break;
+            case T_data:
+                g.writeString(value.asString());
+                break;
+            case T_datetime:
+                g.writeString(value.asString());
+                break;
+            case T_bitset:
+                g.writeString(value.asString());
+                break;
+            case T_null:
+                g.writeNull();
+                break;
+            default:
+                addError("Unsupported value for write: ''{0}''", value.storageType());
+        }
+    }
+
+    /**
      * Parse type reference
      * @param prop property name
      * @return parsed type
@@ -623,6 +724,7 @@ public final class SpecParserRI implements SpecParser {
                 addError("invalid type name: ''{0}''", typeName);
             }
 
+            boolean isCompiledSpec = false;
             IfaceSpec.Type type = null;
             Number min = null;
             Number max = null;
@@ -643,13 +745,20 @@ public final class SpecParserRI implements SpecParser {
                     token = parser.nextToken();
 
                     switch (typeProp) {
+                        case "itemOrder":
+                            parseItemOrder(types.size());
+                            isCompiledSpec = true;
+                            break;
+
                         case "type":
-                            {
+                            if (isCompiledSpec) {
+                                type = parseTypeVariation(typeProp);
+                            } else {
                                 // Type invariant is forbidden as extended attributes assume a
                                 // specific base type.
                                 var typeStr = parseStringProp(typeProp);
                                 if (typeStr != null) {
-                                    type = new IfaceSpecRI.Type(parser.getString());
+                                    type = new IfaceSpecRI.Type(typeStr);
                                 }
                             }
                             break;
@@ -722,6 +831,9 @@ public final class SpecParserRI implements SpecParser {
                                             paramProp = parser.nextName()) {
                                         token = parser.nextToken();
                                         switch (paramProp) {
+                                            case "itemOrder":
+                                                parseItemOrder(fields.size());
+                                                break;
                                             case "type":
                                                 fieldType = parseTypeVariation(paramProp);
                                                 break;
@@ -800,14 +912,14 @@ public final class SpecParserRI implements SpecParser {
                 }
             } else {
                 type = parseTypeVariation("type alias");
+            }
 
-                if (type != null) {
-                    var variationOpt = type.variation();
+            if (type != null) {
+                var variationOpt = type.variation();
 
-                    if (variationOpt.isPresent()) {
-                        variation = variationOpt.get();
-                        type = null;
-                    }
+                if (variationOpt.isPresent()) {
+                    variation = variationOpt.get();
+                    type = null;
                 }
             }
 
@@ -887,6 +999,10 @@ public final class SpecParserRI implements SpecParser {
                 int parsed_size = 0;
 
                 switch (funcProp) {
+                    case "itemOrder":
+                        parseItemOrder(funcs.size());
+                        break;
+
                     case "params":
                         assertToken(JsonToken.START_OBJECT, "prop ''{0}'' is not object", funcProp);
                         params = new LinkedHashMap<>();
@@ -910,6 +1026,9 @@ public final class SpecParserRI implements SpecParser {
                                         paramProp = parser.nextName()) {
                                     token = parser.nextToken();
                                     switch (paramProp) {
+                                        case "itemOrder":
+                                            parseItemOrder(params.size());
+                                            break;
                                         case "type":
                                             paramType = parseTypeVariation(paramProp);
                                             break;
@@ -973,6 +1092,9 @@ public final class SpecParserRI implements SpecParser {
                                             resProp = parser.nextName()) {
                                         token = parser.nextToken();
                                         switch (resProp) {
+                                            case "itemOrder":
+                                                parseItemOrder(resultVars.size());
+                                                break;
                                             case "type":
                                                 resType = parseTypeVariation(resProp);
                                                 break;
@@ -1516,13 +1638,25 @@ public final class SpecParserRI implements SpecParser {
             Map<String, IfaceSpec.Func> funcs = null;
             List<IfaceSpec> imports = null;
             Set<String> requires = null;
+            String sig = null;
         };
 
         spec.types().ifPresent(v -> frozen.types = Collections.unmodifiableMap(v));
         spec.funcs().ifPresent(v -> frozen.funcs = Collections.unmodifiableMap(v));
         spec.imports().ifPresent(v -> frozen.imports = Collections.unmodifiableList(v));
         spec.requires().ifPresent(v -> frozen.requires = Collections.unmodifiableSet(v));
+        spec.sig().ifPresent(v -> frozen.sig = v);
 
+        if (frozen.sig == null) {
+            frozen.sig = createSignature(spec);
+        }
+
+        // ---
+        if (!outErrors.isEmpty()) {
+            return Optional.empty();
+        }
+
+        // ---
         var frozenSpec = new IfaceSpecRI(
                 spec.ifacever(),
                 spec.iface(),
@@ -1533,7 +1667,8 @@ public final class SpecParserRI implements SpecParser {
                 spec.desc(),
                 spec.inherit(),
                 Optional.ofNullable(frozen.imports),
-                Optional.ofNullable(frozen.requires));
+                Optional.ofNullable(frozen.requires),
+                Optional.ofNullable(frozen.sig));
 
         if (!validateInner(frozenSpec)) {
             return Optional.empty();
@@ -2106,6 +2241,8 @@ public final class SpecParserRI implements SpecParser {
                 addError("''heavy'' requires FTN3 rev 1.1 or above");
             }
         }
+
+        validateSignature(spec);
 
         return outErrors.isEmpty();
     }
@@ -2811,6 +2948,374 @@ public final class SpecParserRI implements SpecParser {
             }
 
             outErrors = null;
+        }
+    }
+
+    /** Prefix for integrity signatures */
+    private String INTEGRITY_SIG = "FTNSIG:S256:";
+
+    /**
+     * Create signature for the given spec metadata
+     * @param spec iface spec object
+     * @return content for the "sig" field.
+     */
+    private String createSignature(IfaceSpec spec) {
+        var sb = new StringBuilder();
+        sb.append(INTEGRITY_SIG);
+        sb.append(createSpecHash(spec));
+        return sb.toString();
+    }
+
+    /**
+     * Validate spec signature
+     * @param spec iface spec object
+     */
+    private void validateSignature(IfaceSpec spec) {
+        var sig = spec.sig().orElse("");
+
+        if (!sig.startsWith(INTEGRITY_SIG)) {
+            addError("Unsupported spec signature type");
+            return;
+        }
+
+        var sigHash = sig.substring(INTEGRITY_SIG.length());
+        var specHash = createSpecHash(spec);
+
+        if (!sigHash.equals(specHash)) {
+            addError("Spec hash mismatches computed hash");
+        }
+    }
+
+    /**
+     * Create signature for the given spec metadata
+     * @param spec iface spec object
+     * @return raw hash in Base64
+     */
+    private String createSpecHash(IfaceSpec spec) {
+        var json = dumpSpec(spec, true);
+
+        try {
+            var hash = MessageDigest.getInstance("SHA-256").digest(json.getBytes(StandardCharsets.UTF_8));
+            return Base64.getUrlEncoder().encodeToString(hash).replace("=", "");
+        } catch (Exception ex) {
+            throw new Error(Error.InternalError, ex);
+        }
+    }
+
+    /**
+     * {@InheritDoc}
+     */
+    @Override
+    public Optional<String> dump(IfaceSpec spec, Consumer<List<String>> onErrors) {
+        reset();
+
+        try {
+            return Optional.ofNullable(dumpSpec(spec, false));
+        } finally {
+            if ((onErrors != null) && !outErrors.isEmpty()) {
+                onErrors.accept(outErrors);
+            }
+
+            outErrors = null;
+        }
+    }
+
+    /**
+     * Dump a compiled spec to JSON
+     * @param spec iface spec object
+     * @param forSignature if this is for signature generation
+     * @return JSON
+     */
+    private String dumpSpec(IfaceSpec spec, boolean forSignature) {
+        try (var buf = new CharArrayWriter();
+                var g = jsonFactory.createGenerator(ObjectWriteContext.empty(), buf)) {
+            g.writeStartObject();
+            // ---
+            var compiledSpec =
+                    spec.ftn3rev().isPresent() && spec.ftn3rev().get().minor() >= 10;
+            BiConsumer<String, IfaceSpec.Type> writeTypeRef = (prop, typeDef) -> {
+                if (typeDef.itemName() != null) {
+                    g.writeStringProperty(prop, typeDef.itemName());
+                } else {
+                    g.writeArrayPropertyStart(prop);
+                    for (var t : typeDef.variation().get()) {
+                        g.writeString(t.itemName());
+                    }
+                    g.writeEndArray();
+                }
+            };
+            BiConsumer<String, Number> writeNumber = (prop, num) -> {
+                if (num instanceof Integer s) {
+                    g.writeNumberProperty(prop, s);
+                } else if (num instanceof Long l) {
+                    g.writeNumberProperty(prop, l);
+                } else if (num instanceof Float f) {
+                    g.writeNumberProperty(prop, f);
+                } else if (num instanceof Double d) {
+                    g.writeNumberProperty(prop, d);
+                } else if (num instanceof BigDecimal bd) {
+                    g.writeNumberProperty(prop, bd);
+                }
+            };
+
+            g.writeStringProperty("iface", spec.iface());
+            g.writeStringProperty("version", spec.version().text());
+            spec.ftn3rev().ifPresent((v) -> g.writeStringProperty("ftn3rev", v.text()));
+            spec.desc().ifPresent(v -> g.writeStringProperty("desc", v));
+            spec.inherit().ifPresent(v -> g.writeStringProperty("inherit", v.ifacever()));
+            spec.imports().ifPresent(imports -> {
+                g.writeArrayPropertyStart("imports");
+                for (var imp : imports) {
+                    g.writeString(imp.ifacever());
+                }
+                g.writeEndArray();
+            });
+
+            spec.types().ifPresent((types) -> {
+                g.writeObjectPropertyStart("types");
+                types.forEach((typeName, typeDef) -> {
+                    g.writeObjectPropertyStart(typeName);
+
+                    if (compiledSpec) {
+                        g.writeNumberProperty("itemOrder", typeDef.itemOrder());
+                    }
+
+                    typeDef.type().ifPresent(t -> g.writeStringProperty("type", t.itemName()));
+                    typeDef.variation().ifPresent(variation -> {
+                        g.writeArrayPropertyStart("type");
+                        for (var t : variation) {
+                            g.writeString(t.itemName());
+                        }
+                        g.writeEndArray();
+                    });
+
+                    typeDef.min().ifPresent(v -> writeNumber.accept("min", v));
+                    typeDef.max().ifPresent(v -> writeNumber.accept("max", v));
+                    typeDef.storageClass().ifPresent(v -> g.writeStringProperty("class", v.value()));
+                    typeDef.minlen().ifPresent(v -> writeNumber.accept("minlen", v));
+                    typeDef.maxlen().ifPresent(v -> writeNumber.accept("maxlen", v));
+                    typeDef.regex().ifPresent(v -> g.writeStringProperty("regex", v));
+                    typeDef.samples().ifPresent(samples -> {
+                        g.writeArrayPropertyStart("samples");
+                        for (var s : samples) {
+                            g.writeString(s);
+                        }
+                        g.writeEndArray();
+                    });
+                    typeDef.elemtype().ifPresent(elemtype -> {
+                        writeTypeRef.accept("elemtype", elemtype);
+                    });
+                    typeDef.keytype().ifPresent(keytype -> {
+                        writeTypeRef.accept("keytype", keytype);
+                    });
+                    typeDef.fields().ifPresent(fields -> {
+                        g.writeObjectPropertyStart("fields");
+
+                        fields.forEach((fieldName, fieldDef) -> {
+                            g.writeObjectPropertyStart(fieldName);
+
+                            writeTypeRef.accept("type", fieldDef.type());
+
+                            if (fieldDef.optional()) {
+                                g.writeBooleanProperty("optional", true);
+                            }
+
+                            fieldDef.desc().ifPresent(v -> g.writeStringProperty("desc", v));
+
+                            g.writeEndObject();
+                        });
+
+                        g.writeEndObject();
+                    });
+                    typeDef.items().ifPresent(items -> {
+                        g.writeArrayPropertyStart("items");
+                        for (var v : items) {
+                            switch (v.storageType()) {
+                                case T_string:
+                                    g.writeString(v.asString());
+                                    break;
+                                case T_int:
+                                    g.writeNumber(v.asInt());
+                                    break;
+                                case T_long:
+                                    g.writeNumber(v.asLong());
+                                    break;
+                                default:
+                                    addError("Unsupported items storage type: ''{0}''", v.storageType());
+                            }
+                        }
+                        g.writeEndArray();
+                    });
+
+                    typeDef.desc().ifPresent(v -> g.writeStringProperty("desc", v));
+
+                    g.writeEndObject();
+                });
+                g.writeEndObject();
+            });
+            spec.funcs().ifPresent((allFuncs) -> {
+                var events = allFuncs.entrySet().stream()
+                        .filter(v -> v.getValue().isEvent())
+                        .collect(Collectors.toList());
+                var funcs = allFuncs.entrySet().stream()
+                        .filter(v -> !v.getValue().isEvent())
+                        .collect(Collectors.toList());
+
+                if (!events.isEmpty()) {
+                    g.writeObjectPropertyStart("events");
+
+                    events.forEach((funcEntry) -> {
+                        var funcName = funcEntry.getKey();
+                        var funcDef = funcEntry.getValue();
+
+                        g.writeObjectPropertyStart(funcName);
+
+                        if (compiledSpec) {
+                            g.writeNumberProperty("itemOrder", funcDef.itemOrder());
+                        }
+
+                        funcDef.params().ifPresent(params -> {
+                            g.writeObjectPropertyStart("params");
+
+                            params.forEach((paramName, paramDef) -> {
+                                g.writeObjectPropertyStart(paramName);
+
+                                if (compiledSpec) {
+                                    g.writeNumberProperty("itemOrder", paramDef.itemOrder());
+                                }
+
+                                writeTypeRef.accept("type", paramDef.type());
+
+                                paramDef.defaultValue().ifPresent(v -> {
+                                    g.writeName("default");
+                                    writeValue(g, v);
+                                });
+
+                                paramDef.desc().ifPresent(v -> g.writeStringProperty("desc", v));
+
+                                g.writeEndObject();
+                            });
+
+                            g.writeEndObject();
+                        });
+
+                        if (funcDef.heavy()) {
+                            g.writeBooleanProperty("heavy", true);
+                        }
+                        funcDef.maxreqsize().ifPresent(v -> g.writeStringProperty("maxreqsize", sizeToString(v)));
+                        funcDef.seclvl().ifPresent(v -> g.writeStringProperty("seclvl", v));
+                        funcDef.desc().ifPresent(v -> g.writeStringProperty("desc", v));
+
+                        g.writeEndObject();
+                    });
+
+                    g.writeEndObject();
+                }
+
+                if (!funcs.isEmpty()) {
+                    g.writeObjectPropertyStart("funcs");
+
+                    funcs.forEach((funcEntry) -> {
+                        var funcName = funcEntry.getKey();
+                        var funcDef = funcEntry.getValue();
+
+                        g.writeObjectPropertyStart(funcName);
+
+                        if (compiledSpec) {
+                            g.writeNumberProperty("itemOrder", funcDef.itemOrder());
+                        }
+
+                        funcDef.params().ifPresent(params -> {
+                            g.writeObjectPropertyStart("params");
+
+                            params.forEach((paramName, paramDef) -> {
+                                g.writeObjectPropertyStart(paramName);
+
+                                if (compiledSpec) {
+                                    g.writeNumberProperty("itemOrder", paramDef.itemOrder());
+                                }
+
+                                writeTypeRef.accept("type", paramDef.type());
+
+                                paramDef.defaultValue().ifPresent(v -> {
+                                    g.writeName("default");
+                                    writeValue(g, v);
+                                });
+
+                                paramDef.desc().ifPresent(v -> g.writeStringProperty("desc", v));
+
+                                g.writeEndObject();
+                            });
+
+                            g.writeEndObject();
+                        });
+
+                        funcDef.resultVars().ifPresent(resultVars -> {
+                            g.writeObjectPropertyStart("result");
+
+                            resultVars.forEach((resName, resDef) -> {
+                                g.writeObjectPropertyStart(resName);
+
+                                if (compiledSpec) {
+                                    g.writeNumberProperty("itemOrder", resDef.itemOrder());
+                                }
+
+                                writeTypeRef.accept("type", resDef.type());
+
+                                resDef.desc().ifPresent(v -> g.writeStringProperty("desc", v));
+
+                                g.writeEndObject();
+                            });
+
+                            g.writeEndObject();
+                        });
+
+                        funcDef.result().ifPresent(resDef -> {
+                            writeTypeRef.accept("result", resDef.type());
+                        });
+
+                        if (funcDef.rawupload()) {
+                            g.writeBooleanProperty("rawupload", true);
+                        }
+
+                        if (funcDef.rawresult()) {
+                            g.writeBooleanProperty("rawresult", true);
+                        }
+
+                        funcDef.throwsList().ifPresent(throwsList -> {
+                            g.writeArrayPropertyStart("throws");
+                            for (var t : throwsList) {
+                                g.writeString(t);
+                            }
+                            g.writeEndArray();
+                        });
+
+                        if (funcDef.heavy()) {
+                            g.writeBooleanProperty("heavy", true);
+                        }
+
+                        funcDef.maxreqsize().ifPresent(v -> g.writeStringProperty("maxreqsize", sizeToString(v)));
+                        funcDef.maxrspsize().ifPresent(v -> g.writeStringProperty("maxrspsize", sizeToString(v)));
+                        funcDef.seclvl().ifPresent(v -> g.writeStringProperty("seclvl", v));
+                        funcDef.desc().ifPresent(v -> g.writeStringProperty("desc", v));
+
+                        g.writeEndObject();
+                    });
+
+                    g.writeEndObject();
+                }
+            });
+
+            spec.sig().ifPresent(sig -> {
+                if (compiledSpec && !forSignature) {
+                    g.writeStringProperty("sig", sig);
+                }
+            });
+
+            // ---
+            g.writeEndObject();
+            g.flush();
+            return buf.toString();
         }
     }
 }

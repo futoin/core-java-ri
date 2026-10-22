@@ -878,7 +878,7 @@ class SpecToolRICompatTest {
             "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_map]: not compatible base type",
             "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_elem_map]: original type has restrictive 'elemtype'",
             "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_elem_map]: not compatible base type",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_new_items]: original type is missing `items` entry: 'StringValue[rawValue=NewKey]'",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_new_items]: original type is missing `items` entry: 'NewKey'",
             "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_new_items]: not compatible base type",
         });
         assertFalse(check);

@@ -39,6 +39,7 @@ import org.futoin.api.spec.TransitSpec;
  * @param inherit see IfaceSpec.inherit()
  * @param imports see IfaceSpec.imports()
  * @param requires see IfaceSpec.requires()
+ * @param sig see IfaceSpec.sig()
  */
 public final record IfaceSpecRI(
         String ifacever,
@@ -50,7 +51,8 @@ public final record IfaceSpecRI(
         Optional<String> desc,
         Optional<IfaceSpec> inherit,
         Optional<List<IfaceSpec>> imports,
-        Optional<Set<String>> requires)
+        Optional<Set<String>> requires,
+        Optional<String> sig)
         implements IfaceSpec {
 
     /**

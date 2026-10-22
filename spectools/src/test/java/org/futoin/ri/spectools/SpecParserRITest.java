@@ -56,6 +56,7 @@ class SpecParserRITest {
                 Optional.empty(),
                 Optional.empty(),
                 Optional.empty(),
+                Optional.empty(),
                 Optional.empty()));
     }
 
@@ -427,6 +428,19 @@ class SpecParserRITest {
         assertThrows(UnsupportedOperationException.class, () -> {
             ifaceSpec.funcs().get().get("customFunc").throwsList().get().add("fail");
         });
+
+        // ---
+        outErrors.clear();
+        var compiledSpec =
+                parser.dump(ifaceSpec, (errs) -> outErrors.addAll(errs)).orElse(null);
+        outErrors.forEach(ve -> System.err.println(ve));
+        assertNotNull(compiledSpec);
+
+        outErrors.clear();
+        var reloadSpec =
+                parser.parse(compiledSpec, (errs) -> outErrors.addAll(errs)).orElse(null);
+        outErrors.forEach(ve -> System.err.println(ve));
+        assertNotNull(reloadSpec);
     }
 
     @Test
