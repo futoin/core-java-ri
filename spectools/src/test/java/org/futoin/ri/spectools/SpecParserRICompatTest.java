@@ -512,7 +512,7 @@ class SpecToolRICompatTest {
             "spec:compat[com.example.test:1.1]:funcs[customFunc]:params[param_map]: storage 'class' mismatch 'float32' = 'float64'",
             "spec:compat[com.example.test:1.1]:funcs[customFunc]:params[param_map]: not compatible base type",
             "spec:compat[com.example.test:1.1]:funcs[customFunc]:params[param_map]: not compatible base type",
-            "spec:compat[com.example.test:1.1]:funcs[customFunc]:params[param_new_items]: param ust have default value",
+            "spec:compat[com.example.test:1.1]:funcs[customFunc]:params[param_new_items]: param must have default value",
             "spec:compat[com.example.test:1.1]:funcs[customFunc]: param 'param_other' must have default value",
             "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_plain_str]: missing derived result variable",
             "spec:compat[com.example.test:1.1]:funcs[customFunc]:result[result_int]: item order mismatch: '2' != '1'",

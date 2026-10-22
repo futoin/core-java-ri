@@ -63,7 +63,7 @@ class SpecParserRITest {
     @Test
     void complexTest() {
         var outErrors = new ArrayList<String>();
-        var ifaceSpec = parser.parse("""
+        var origSpec = parser.parse("""
         {
             "iface": "com.example.test",
             "version": "1.23",
@@ -132,7 +132,7 @@ class SpecParserRITest {
                 },
                 "CustomEnumInt": {
                     "type": "enum",
-                    "items": [123, "Some Value"],
+                    "items": [123, "234"],
                     "class": "uint32"
                 },
                 "CustomSet": {
@@ -141,12 +141,12 @@ class SpecParserRITest {
                 },
                 "CustomBitSet": {
                     "type": "set",
-                    "items": [123, "Some Value", 345],
+                    "items": [123, "234", 345],
                     "class": "bitset"
                 },
                 "CustomSetIntArray": {
                     "type": "set",
-                    "items": [123, "Some Value", 345],
+                    "items": [123, "234", 345],
                     "class": "uint8"
                 },
                 "CustomDecimal": {
@@ -166,6 +166,23 @@ class SpecParserRITest {
                 "MapKeyType" : {
                     "type": "map",
                     "keytype": ["KeyTypeEnum", "KeyTypeStr"]
+                }
+            },
+            "events": {
+                "oneWay": {
+                    "params": {
+                        "prm_detail": {
+                            "type": "CustomString",
+                            "desc": "Param Desc"
+                        },
+                        "default_decimal": {
+                            "type": "CustomDecimal",
+                            "default": "123.45"
+                        }
+                    },
+                    "maxreqsize": "512B",
+                    "seclvl": "SomeLevel",
+                    "desc": "Func Desc"
                 }
             },
             "funcs": {
@@ -264,6 +281,18 @@ class SpecParserRITest {
         }
         """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
+        // ---
+        outErrors.clear();
+        var compiledSpec =
+                parser.dump(origSpec, (errs) -> outErrors.addAll(errs)).orElse(null);
+        outErrors.forEach(ve -> System.err.println(ve));
+        assertNotNull(compiledSpec);
+
+        outErrors.clear();
+        var ifaceSpec =
+                parser.parse(compiledSpec, (errs) -> outErrors.addAll(errs)).orElse(null);
+
+        // ---
         outErrors.forEach(ve -> System.err.println(ve));
 
         assertTrue(outErrors.isEmpty());
@@ -300,7 +329,7 @@ class SpecParserRITest {
                     .isEqualTo(3);
         });
         assertThat(ifaceSpec.funcs()).hasValueSatisfying(map -> {
-            assertThat(map).hasSize(3);
+            assertThat(map).hasSize(4);
             var params = map.get("customFunc").params().get();
             assertThat(params.get("prm_alias").type().itemName()).isEqualTo("CustomAlias");
             assertThat(params.get("prm_detail").type().itemName()).isEqualTo("CustomString");
@@ -428,19 +457,6 @@ class SpecParserRITest {
         assertThrows(UnsupportedOperationException.class, () -> {
             ifaceSpec.funcs().get().get("customFunc").throwsList().get().add("fail");
         });
-
-        // ---
-        outErrors.clear();
-        var compiledSpec =
-                parser.dump(ifaceSpec, (errs) -> outErrors.addAll(errs)).orElse(null);
-        outErrors.forEach(ve -> System.err.println(ve));
-        assertNotNull(compiledSpec);
-
-        outErrors.clear();
-        var reloadSpec =
-                parser.parse(compiledSpec, (errs) -> outErrors.addAll(errs)).orElse(null);
-        outErrors.forEach(ve -> System.err.println(ve));
-        assertNotNull(reloadSpec);
     }
 
     @Test
@@ -684,6 +700,40 @@ class SpecParserRITest {
 
         assertFalse(outErrors.isEmpty());
         assertEquals("spec: function or event 'e1' already exists", outErrors.get(0));
+        assertNull(ifaceSpec);
+    }
+
+    @Test
+    void unsupportedSignature() {
+        var outErrors = new ArrayList<String>();
+        var ifaceSpec = parser.parse("""
+        {
+            "iface": "com.example.test",
+            "version": "1.23",
+            "sig": "unsupported"
+        }
+        """, (errs) -> outErrors.addAll(errs)).orElse(null);
+
+        assertThat(outErrors.stream().toArray())
+                .usingRecursiveComparison()
+                .isEqualTo(new String[] {"spec: Unsupported spec signature type"});
+        assertNull(ifaceSpec);
+    }
+
+    @Test
+    void invalidSignature() {
+        var outErrors = new ArrayList<String>();
+        var ifaceSpec = parser.parse("""
+        {
+            "iface": "com.example.test",
+            "version": "1.23",
+            "sig": "FTNSIG:S256:hash"
+        }
+        """, (errs) -> outErrors.addAll(errs)).orElse(null);
+
+        assertThat(outErrors.stream().toArray())
+                .usingRecursiveComparison()
+                .isEqualTo(new String[] {"spec: Spec hash mismatches computed hash"});
         assertNull(ifaceSpec);
     }
 
@@ -1293,7 +1343,7 @@ class SpecParserRITest {
                 },
                 "T8": {
                     "type": "integer",
-                    "items": ["integer"]
+                    "items": ["123"]
                 },
                 "T9": {
                     "type": "enum"
@@ -1524,7 +1574,7 @@ class SpecParserRITest {
                 },
                 "T8": {
                     "type": "integer",
-                    "items": ["integer"]
+                    "items": ["123"]
                 },
                 "T9": {
                     "type": "enum"
@@ -1654,7 +1704,7 @@ class SpecParserRITest {
                 },
                 "T8": {
                     "type": "integer",
-                    "items": ["integer"]
+                    "items": ["123"]
                 },
                 "T9": {
                     "type": "enum"
@@ -1783,7 +1833,7 @@ class SpecParserRITest {
                 },
                 "T8": {
                     "type": "integer",
-                    "items": ["integer"]
+                    "items": ["123"]
                 },
                 "T9": {
                     "type": "enum"
@@ -1911,7 +1961,7 @@ class SpecParserRITest {
                 },
                 "T8": {
                     "type": "integer",
-                    "items": ["integer"]
+                    "items": ["123"]
                 },
                 "T9": {
                     "type": "enum"
@@ -2038,7 +2088,7 @@ class SpecParserRITest {
                 },
                 "T8": {
                     "type": "integer",
-                    "items": ["integer"]
+                    "items": ["123"]
                 },
                 "T9": {
                     "type": "enum"
@@ -2161,7 +2211,7 @@ class SpecParserRITest {
                 },
                 "T8": {
                     "type": "integer",
-                    "items": ["integer"]
+                    "items": ["123"]
                 },
                 "T9": {
                     "type": "enum"
@@ -2283,7 +2333,7 @@ class SpecParserRITest {
                 },
                 "T8": {
                     "type": "integer",
-                    "items": ["integer"]
+                    "items": ["123"]
                 },
                 "T9": {
                     "type": "enum"
@@ -2409,7 +2459,7 @@ class SpecParserRITest {
                 },
                 "T8": {
                     "type": "integer",
-                    "items": ["integer"]
+                    "items": ["123"]
                 },
                 "T9": {
                     "type": "enum"
@@ -2552,7 +2602,7 @@ class SpecParserRITest {
                 },
                 "T8": {
                     "type": "integer",
-                    "items": ["integer"]
+                    "items": ["123"]
                 },
                 "T9": {
                     "type": "enum"

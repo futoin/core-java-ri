@@ -2800,7 +2800,7 @@ public final class SpecParserRI implements SpecParser {
 
                         baseParamDef.defaultValue().ifPresent((baseDefValue) -> {
                             if (!paramDef.defaultValue().isPresent()) {
-                                addError("param ust have default value");
+                                addError("param must have default value");
                             }
 
                             // the default value itself is not to be compared!
@@ -3114,6 +3114,10 @@ public final class SpecParserRI implements SpecParser {
                         fields.forEach((fieldName, fieldDef) -> {
                             g.writeObjectPropertyStart(fieldName);
 
+                            if (compiledSpec) {
+                                g.writeNumberProperty("itemOrder", fieldDef.itemOrder());
+                            }
+
                             writeTypeRef.accept("type", fieldDef.type());
 
                             if (fieldDef.optional()) {
@@ -3304,6 +3308,14 @@ public final class SpecParserRI implements SpecParser {
 
                     g.writeEndObject();
                 }
+            });
+
+            spec.requires().ifPresent(requires -> {
+                g.writeArrayPropertyStart("requires");
+                for (var r : requires) {
+                    g.writeString(r);
+                }
+                g.writeEndArray();
             });
 
             spec.sig().ifPresent(sig -> {
