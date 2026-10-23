@@ -1373,6 +1373,86 @@ public final class SpecParserRI implements SpecParser {
     }
 
     /**
+     * Get hydrate conversion function for numbers
+     * @param storageClass related storage class
+     * @return conversion function
+     */
+    Function<String, Number> numberHydrateConversion(TransitSpec.StorageClass storageClass) {
+        switch (storageClass.value()) {
+            case TransitSpec.StorageClass.CLASS_date:
+                return DateTime::ofDate;
+            case TransitSpec.StorageClass.CLASS_time:
+                return DateTime::ofTime;
+            case TransitSpec.StorageClass.CLASS_timestamp:
+                return DateTime::ofTimestamp;
+            case TransitSpec.StorageClass.CLASS_duration:
+                return DateTime::ofDuration;
+            case TransitSpec.StorageClass.CLASS_period:
+                return DateTime::ofPeriod;
+            default:
+                if (storageClass.types().contains(IfaceSpec.TYPE_integer)) {
+                    return this::hydrateInteger;
+                } else if (storageClass.types().contains(IfaceSpec.TYPE_decimal)) {
+                    return this::hydrateDecimal;
+                } else {
+                    return null;
+                }
+        }
+    }
+
+    /**
+     * Get hydrate conversion function for general values
+     * @param storageClass related storage class
+     * @return conversion function
+     */
+    Function<String, TransitSpec.Value> valueHydrateConversion(TransitSpec.StorageClass storageClass) {
+        switch (storageClass.value()) {
+            case TransitSpec.StorageClass.CLASS_string:
+            case TransitSpec.StorageClass.CLASS_value:
+                return (v) -> new ValueRI.StringValue(v);
+
+            case TransitSpec.StorageClass.CLASS_date:
+            case TransitSpec.StorageClass.CLASS_time:
+            case TransitSpec.StorageClass.CLASS_timestamp:
+            case TransitSpec.StorageClass.CLASS_duration:
+            case TransitSpec.StorageClass.CLASS_period: {
+                var conv = numberHydrateConversion(storageClass);
+                return (v) -> new ValueRI.DateTimeValue((DateTime) conv.apply(v));
+            }
+            case TransitSpec.StorageClass.CLASS_int8:
+            case TransitSpec.StorageClass.CLASS_uint8:
+            case TransitSpec.StorageClass.CLASS_int16:
+            case TransitSpec.StorageClass.CLASS_uint16:
+            case TransitSpec.StorageClass.CLASS_int32:
+                return (v) -> new ValueRI.IntValue(Integer.parseInt(v));
+
+            case TransitSpec.StorageClass.CLASS_uint32:
+            case TransitSpec.StorageClass.CLASS_int64:
+                return (v) -> new ValueRI.LongValue(Long.parseLong(v));
+
+            case TransitSpec.StorageClass.CLASS_uint64:
+            case TransitSpec.StorageClass.CLASS_int128:
+            case TransitSpec.StorageClass.CLASS_uint128:
+            case TransitSpec.StorageClass.CLASS_int256:
+            case TransitSpec.StorageClass.CLASS_uint256:
+                return (v) -> new ValueRI.DecimalValue(hydrateInteger(v));
+
+            case TransitSpec.StorageClass.CLASS_bfloat16:
+            case TransitSpec.StorageClass.CLASS_float16:
+            case TransitSpec.StorageClass.CLASS_float32:
+            case TransitSpec.StorageClass.CLASS_float64:
+                return (v) -> new ValueRI.DecimalValue(hydrateDecimal(v));
+
+            default:
+                if (storageClass.storageType() == TransitSpec.Value.StorageType.T_decimal) {
+                    return (v) -> new ValueRI.DecimalValue(hydrateDecimal(v));
+                }
+
+                return null;
+        }
+    }
+
+    /**
      * Hydration and freezing of parse-time types
      * @param spec parsed spec
      * @param types parse-time types structure
@@ -1469,35 +1549,11 @@ public final class SpecParserRI implements SpecParser {
                 if (mergeStorageClass == null) {
                     addError("string ''min'' and ''max'' constraint require storage ''class''");
                 } else {
-                    Function<String, Number> conv = null;
+                    var conv = numberHydrateConversion(mergeStorageClass);
 
-                    switch (mergeStorageClass.value()) {
-                        case TransitSpec.StorageClass.CLASS_date:
-                            conv = DateTime::ofDate;
-                            break;
-                        case TransitSpec.StorageClass.CLASS_time:
-                            conv = DateTime::ofTime;
-                            break;
-                        case TransitSpec.StorageClass.CLASS_timestamp:
-                            conv = DateTime::ofTimestamp;
-                            break;
-                        case TransitSpec.StorageClass.CLASS_duration:
-                            conv = DateTime::ofDuration;
-                            break;
-                        case TransitSpec.StorageClass.CLASS_period:
-                            conv = DateTime::ofPeriod;
-                            break;
-                        default:
-                            if (mergeStorageClass.types().contains(IfaceSpec.TYPE_integer)) {
-                                conv = this::hydrateInteger;
-                            } else if (mergeStorageClass.types().contains(IfaceSpec.TYPE_decimal)) {
-                                conv = this::hydrateDecimal;
-                            } else {
-                                addError("unsupported string ''min/max'' for ''{0}''", mergeStorageClass.value());
-                            }
-                    }
-
-                    if (conv != null) {
+                    if (conv == null) {
+                        addError("unsupported string ''min/max'' for ''{0}''", mergeStorageClass.value());
+                    } else {
                         if (min != null) {
                             try {
                                 min = conv.apply(min.toString());
@@ -1514,6 +1570,53 @@ public final class SpecParserRI implements SpecParser {
                         }
                     }
                 }
+            }
+
+            // ---
+            // Items cannot be defined over a variation.
+            var firstStorageClass = mergedTypes
+                    .get(0)
+                    .storageClass()
+                    .orElse(IfaceSpecRI.Type.TypeEnum.storageClass().get())
+                    .value();
+
+            if (items.isPresent()
+                    && (mergedTypes.size() == 1)
+                    && !firstStorageClass.equals(TransitSpec.StorageClass.CLASS_value)
+                    && !firstStorageClass.equals(TransitSpec.StorageClass.CLASS_string)) {
+                var newItems = new ArrayList<TransitSpec.Value>();
+
+                for (var item : items.get()) {
+                    if (item.storageType() == TransitSpec.Value.StorageType.T_string) {
+                        try {
+                            item = new ValueRI.DecimalValue(hydrateInteger(item.asString()));
+                        } catch (IllegalArgumentException ex) {
+                            addError("''items'' must contain only string, integer or decimal integer-in-string values");
+                        }
+                    }
+                    newItems.add(item);
+                }
+
+                items = Optional.of(Collections.unmodifiableList(newItems));
+                mergedTypes = buildBaseTypeVariants(new IfaceSpecRI.Type(
+                        spec.ifacever(),
+                        typeName,
+                        typeDef.itemOrder(),
+                        baseType,
+                        typeDef.min(),
+                        typeDef.max(),
+                        typeDef.storageClass(),
+                        typeDef.minlen(),
+                        typeDef.maxlen(),
+                        typeDef.regex(),
+                        typeDef.samples(),
+                        keytype,
+                        elemtype,
+                        fields,
+                        items,
+                        typeDef.desc(),
+                        variation,
+                        Optional.empty()));
             }
 
             popContext();
@@ -1560,13 +1663,46 @@ public final class SpecParserRI implements SpecParser {
             if (params.isPresent()) {
                 var paramsMap = params.get();
                 paramsMap.forEach((paramName, paramDef) -> {
+                    var typeDef = hydrateTypeRef(spec, paramDef.type());
+                    var defaultValue = paramDef.defaultValue().orElse(null);
+
+                    if (defaultValue != null && defaultValue.storageType() == TransitSpec.Value.StorageType.T_string) {
+                        TransitSpec.Value newDefault = null;
+
+                        for (var mergedType : buildBaseTypeVariants(typeDef)) {
+                            var storageClass = mergedType.storageClass().orElse(null);
+
+                            if (storageClass == null) {
+                                newDefault = defaultValue;
+                                break;
+                            } else {
+                                try {
+                                    var conv = valueHydrateConversion(storageClass);
+
+                                    if (conv != null) {
+                                        newDefault = conv.apply(defaultValue.asString());
+                                        break;
+                                    }
+                                } catch (IllegalArgumentException ex) {
+                                    // pass
+                                }
+                            }
+                        }
+
+                        if (newDefault == null) {
+                            pushContext(MessageFormat.format(
+                                    "{0}[{1}]:{2}", (funcDef.isEvent() ? "events" : "funcs"), funcName, paramName));
+                            addError("default value does not match parameter type");
+                            popContext();
+                        } else {
+                            defaultValue = newDefault;
+                        }
+                    }
+
                     paramsMap.put(
                             paramName,
                             new IfaceSpecRI.Func.Param(
-                                    paramDef.itemOrder(),
-                                    hydrateTypeRef(spec, paramDef.type()),
-                                    paramDef.defaultValue(),
-                                    paramDef.desc()));
+                                    paramDef.itemOrder(), typeDef, Optional.ofNullable(defaultValue), paramDef.desc()));
                 });
                 params = Optional.of(Collections.unmodifiableMap(paramsMap));
             }
@@ -3134,19 +3270,7 @@ public final class SpecParserRI implements SpecParser {
                     typeDef.items().ifPresent(items -> {
                         g.writeArrayPropertyStart("items");
                         for (var v : items) {
-                            switch (v.storageType()) {
-                                case T_string:
-                                    g.writeString(v.asString());
-                                    break;
-                                case T_int:
-                                    g.writeNumber(v.asInt());
-                                    break;
-                                case T_long:
-                                    g.writeNumber(v.asLong());
-                                    break;
-                                default:
-                                    addError("Unsupported items storage type: ''{0}''", v.storageType());
-                            }
+                            writeValue(g, v);
                         }
                         g.writeEndArray();
                     });

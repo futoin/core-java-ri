@@ -82,6 +82,10 @@ class SpecParserRITest {
                     "max": 1000000000000,
                     "class": "int64"
                 },
+                "CustomUint64": {
+                    "type": "integer",
+                    "class": "uint64"
+                },
                 "CustomDouble": {
                     "type": "number",
                     "min": 1.23,
@@ -151,7 +155,7 @@ class SpecParserRITest {
                 },
                 "CustomDecimal": {
                     "type": "decimal",
-                    "class": "10.3",
+                    "class": "25.3",
                     "min": "1.0",
                     "max": "30.0"
                 },
@@ -166,18 +170,46 @@ class SpecParserRITest {
                 "MapKeyType" : {
                     "type": "map",
                     "keytype": ["KeyTypeEnum", "KeyTypeStr"]
+                },
+                "CustomDate": {
+                    "type": "datetime",
+                    "class": "date"
                 }
             },
             "events": {
                 "oneWay": {
                     "params": {
-                        "prm_detail": {
-                            "type": "CustomString",
-                            "desc": "Param Desc"
+                        "default_int": {
+                            "type": "integer",
+                            "default": "123"
+                        },
+                        "default_long": {
+                            "type": "CustomInteger",
+                            "default": "123000000000"
+                        },
+                        "default_uint64": {
+                            "type": "CustomUint64",
+                            "default": "123000000000"
+                        },
+                        "default_float": {
+                            "type": "number",
+                            "default": "1.23"
+                        },
+                        "default_double": {
+                            "type": "number",
+                            "default": "1000000000.23"
                         },
                         "default_decimal": {
                             "type": "CustomDecimal",
-                            "default": "123.45"
+                            "default": "12345678901234567890123.45"
+                        },
+                        "default_date": {
+                            "type": "CustomDate",
+                            "default": "1901-01-01"
+                        },
+                        "default_enum": {
+                            "type": "CustomEnum",
+                            "default": "Some Value"
                         }
                     },
                     "maxreqsize": "512B",
@@ -218,7 +250,7 @@ class SpecParserRITest {
                             "default": 123
                         },
                         "default_long": {
-                            "type": "integer",
+                            "type": "CustomInteger",
                             "default": 123000000000
                         },
                         "default_float": {
@@ -243,7 +275,7 @@ class SpecParserRITest {
                         },
                         "default_decimal": {
                             "type": "CustomDecimal",
-                            "default": "123.45"
+                            "default": "12345678901234567890123.45"
                         }
                     },
                     "result": {
@@ -281,6 +313,10 @@ class SpecParserRITest {
         }
         """, (errs) -> outErrors.addAll(errs)).orElse(null);
 
+        outErrors.forEach(ve -> System.err.println(ve));
+        assertTrue(outErrors.isEmpty());
+        assertNotNull(origSpec);
+
         // ---
         outErrors.clear();
         var compiledSpec =
@@ -304,7 +340,7 @@ class SpecParserRITest {
         assertThat(ifaceSpec.ftn3rev())
                 .hasValueSatisfying(v -> assertThat(v.text()).isEqualTo("1.10"));
         assertThat(ifaceSpec.types()).hasValueSatisfying(map -> {
-            assertThat(map).hasSize(18);
+            assertThat(map).hasSize(20);
             assertThat(map.get("CustomInteger").min().get()).isEqualTo(1);
             assertThat(map.get("CustomInteger").max().get()).isEqualTo(1000000000000L);
             assertThat(map.get("CustomDouble").min().get()).isEqualTo(1.23);
@@ -324,7 +360,7 @@ class SpecParserRITest {
             assertThat(map.get("CustomDecimal").storageClass().get().types().contains("decimal"))
                     .isTrue();
             assertThat(map.get("CustomDecimal").storageClass().get().precision().get())
-                    .isEqualTo(10);
+                    .isEqualTo(25);
             assertThat(map.get("CustomDecimal").storageClass().get().scale().get())
                     .isEqualTo(3);
         });
@@ -387,6 +423,10 @@ class SpecParserRITest {
             assertThat(params.get("default_array").defaultValue()).hasValueSatisfying(v -> {
                 assertThat(v).isInstanceOf(ValueRI.SequenceValue.class);
                 assertThat(v.getItem(2).getItem("some_key").asBool()).isTrue();
+            });
+            assertThat(params.get("default_decimal").defaultValue()).hasValueSatisfying(v -> {
+                assertThat(v).isInstanceOf(ValueRI.DecimalValue.class);
+                assertThat(v.asString()).isEqualTo("12345678901234567890123.45");
             });
             assertThat(map.get("customFunc").maxreqsize().get()).isEqualTo(512);
             assertThat(map.get("customFunc").maxrspsize().get()).isEqualTo(128 * 1024);
@@ -997,6 +1037,31 @@ class SpecParserRITest {
             "spec:funcs[f2]: prop 'throws' is empty",
             "spec:funcs[f3]: prop 'result' is empty",
             "spec:funcs[f3]: duplicate 'throws' item: 'Error'"
+        });
+        assertNull(ifaceSpec);
+    }
+
+    @Test
+    void wrongIntItems() {
+        var outErrors = new ArrayList<String>();
+        var ifaceSpec = parser.parse("""
+        {
+            "iface": "com.example.test",
+            "version": "1.23",
+            "ftn3rev": "1.10",
+            "types": {
+                "WrongIntItems": {
+                    "type": "enum",
+                    "class": "uint32",
+                    "items": ["WrongValue"]
+                }
+            }
+        }
+        """, (errs) -> outErrors.addAll(errs)).orElse(null);
+
+        assertFalse(outErrors.isEmpty());
+        assertThat(outErrors.stream().toArray()).usingRecursiveComparison().isEqualTo(new String[] {
+            "spec:types[WrongIntItems]: 'items' must contain only string, integer or decimal integer-in-string values",
         });
         assertNull(ifaceSpec);
     }

@@ -17,10 +17,12 @@
 
 package org.futoin.ri.spectools;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
+import org.futoin.api.spec.DateTime;
 import org.futoin.api.spec.TransitSpec;
 
 /**
@@ -212,6 +214,40 @@ final class ValueRI {
     }
 
     /**
+     * Decimal value implementation
+     * @param rawValue raw value
+     */
+    static final record DecimalValue(BigDecimal rawValue) implements TransitSpec.Value {
+        /**
+         * {@inheritDoc}
+         */
+        public StorageType storageType() {
+            return StorageType.T_decimal;
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        public BigDecimal asDecimal() {
+            return rawValue;
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        public String asString() {
+            return rawValue.toString();
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        public String toString() {
+            return asString();
+        }
+    }
+
+    /**
      * String value implementation
      * @param rawValue raw value
      */
@@ -271,8 +307,49 @@ final class ValueRI {
         /**
          * {@inheritDoc}
          */
-        public String toString() {
+        public String asString() {
             return new String(Base64.getUrlEncoder().encode(rawValue), StandardCharsets.UTF_8);
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        public String toString() {
+            return asString();
+        }
+    }
+
+    /**
+     * Datetime value implementation
+     * @param rawValue raw value
+     */
+    static final record DateTimeValue(DateTime rawValue) implements TransitSpec.Value {
+        /**
+         * {@inheritDoc}
+         */
+        public StorageType storageType() {
+            return StorageType.T_datetime;
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        public DateTime asDateTime() {
+            return rawValue;
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        public String asString() {
+            return rawValue.toString();
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        public String toString() {
+            return asString();
         }
     }
 
