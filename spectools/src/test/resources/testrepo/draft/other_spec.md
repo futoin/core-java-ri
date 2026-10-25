@@ -9,4 +9,4 @@ Authors: Some Author
 # Title
 
 Some other empty spec with no examples.
-See (Some spec)[./some_spec.md].
+See [Some spec](./some_spec.md).

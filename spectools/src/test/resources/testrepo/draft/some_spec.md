@@ -8,7 +8,7 @@ Authors: Some Author
 
 # Title
 
-Some example spec. See (other spec)[./other_spec.md].
+Some example spec. See [other spec](./other_spec.md).
 
 ## JSON Spec
 

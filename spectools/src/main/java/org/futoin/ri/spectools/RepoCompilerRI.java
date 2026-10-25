@@ -19,6 +19,12 @@ package org.futoin.ri.spectools;
 
 import com.networknt.schema.SchemaRegistry;
 import com.networknt.schema.SpecificationVersion;
+import gg.jte.CodeResolver;
+import gg.jte.ContentType;
+import gg.jte.TemplateEngine;
+import gg.jte.output.StringOutput;
+import gg.jte.resolve.DirectoryCodeResolver;
+import gg.jte.resolve.ResourceCodeResolver;
 import java.io.CharArrayWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -27,6 +33,7 @@ import java.nio.file.Paths;
 import java.text.MessageFormat;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.logging.Logger;
@@ -63,6 +70,13 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
  * </pre>
  */
 public final class RepoCompilerRI {
+    /**
+     * Represents index item for templates
+     * @param title Spec title
+     * @param filename HTML file name
+     */
+    public static record IndexItem(String title, String filename) {}
+
     /** JUL */
     private Logger LOGGER = Logger.getLogger(RepoCompilerRI.class.getName());
 
@@ -80,6 +94,18 @@ public final class RepoCompilerRI {
 
     /** Placeholder for the current spec version auto-replace */
     private static String VER_PLACEHOLDER = "{ver}";
+
+    /** Template folder for overrides */
+    private static String TPL_DIR = "tpl";
+
+    /** HTML template for spec rendering */
+    private static String SPEC_TPL = "spec.jte";
+
+    /** HTML template for defailt sub-tree preview index rendering */
+    private static String INDEX_TPL = "index.jte";
+
+    /** HTML template for default main index rendering */
+    private static String MAIN_TPL = "main.jte";
 
     /** Repository root path */
     private Path repoRoot;
@@ -113,6 +139,12 @@ public final class RepoCompilerRI {
     /** YAML mapper */
     private YAMLMapper yamlMapper = new YAMLMapper(new YAMLAnchorReplayingFactory());
 
+    /** HTML rendering engine */
+    private TemplateEngine tplEngine;
+
+    /** list of rendered files under sub-tree */
+    private List<IndexItem> subTreeList = null;
+
     /**
      * C-tor
      * @param repoRoot root of the specs repo to compile.
@@ -120,8 +152,20 @@ public final class RepoCompilerRI {
      */
     private RepoCompilerRI(Path repoRoot) {
         this.repoRoot = repoRoot;
+
         specTool.addFileProvider();
         specTool.addSpecDir(repoRoot.toUri());
+
+        var repoTplDir = repoRoot.resolve(TPL_DIR);
+        CodeResolver resolver;
+
+        if (Files.isDirectory(repoTplDir)) {
+            resolver = new DirectoryCodeResolver(repoTplDir);
+        } else {
+            resolver = new ResourceCodeResolver("tpl", getClass().getClassLoader());
+        }
+
+        tplEngine = TemplateEngine.create(resolver, ContentType.Html);
     }
 
     /**
@@ -170,6 +214,19 @@ public final class RepoCompilerRI {
     }
 
     /**
+     * Add error to the output.
+     * @param ex exception
+     */
+    private void addException(Throwable ex) {
+        var msg = ex.getMessage();
+        if (msg == null) {
+            msg = ex.toString();
+        }
+        addError("{0}", msg);
+        // ex.printStackTrace();
+    }
+
+    /**
      * Add trace to the logger.
      * @param msg message, including formatters
      * @param args optional formatting arguments
@@ -190,6 +247,10 @@ public final class RepoCompilerRI {
         LOGGER.info(String.format("Compiling spec repository: %s", repoRoot));
 
         try {
+            if (!Files.isDirectory(repoRoot)) {
+                throw new IllegalArgumentException("Repository root does not exist");
+            }
+
             for (var subname : new String[] {"final", "draft"}) {
                 var subpath = repoRoot.resolve(subname);
 
@@ -203,24 +264,57 @@ public final class RepoCompilerRI {
                     continue;
                 }
 
+                subTreeList = new ArrayList<>();
+                var state = new Object() {
+                    String indexFile = "index" + MD_EXT;
+                    boolean customIndex = false;
+                };
+
                 try (var stream = Files.list(subpath)) {
                     stream.sorted().forEachOrdered(fName -> {
-                        if (fName.toString().endsWith(MD_EXT)) {
+                        var fNameStr = fName.toString();
+                        if (fNameStr.endsWith(MD_EXT)) {
                             compileSpec(fName);
+
+                            if (fNameStr.equals(state.indexFile)) {
+                                state.customIndex = true;
+                            }
                         }
                     });
                 }
+
+                if (!state.customIndex) {
+                    var params = new HashMap<String, Object>();
+                    params.put("type", subname.equals("draft") ? "Draft" : "Final");
+                    params.put("items", subTreeList);
+                    var tplOut = new StringOutput();
+                    tplEngine.render(INDEX_TPL, params, tplOut);
+                    var content = tplOut.toString();
+
+                    var previewDir = subpath.resolve("preview");
+                    Files.createDirectories(previewDir);
+                    Files.write(previewDir.resolve("index.html"), content.getBytes(StandardCharsets.UTF_8));
+                }
+            }
+
+            {
+                var tplOut = new StringOutput();
+                tplEngine.render(MAIN_TPL, null, tplOut);
+                var content = tplOut.toString();
+
+                Files.write(repoRoot.resolve("index.html"), content.getBytes(StandardCharsets.UTF_8));
             }
 
             return outErrors.isEmpty();
-        } catch (Exception ex) {
-            addError(ex.getMessage());
+        } catch (Throwable ex) {
+            addException(ex);
         } finally {
             if ((onErrors != null) && !outErrors.isEmpty()) {
                 onErrors.accept(outErrors);
             }
 
             outErrors = null;
+            subTreeList = null;
         }
 
         return false;
@@ -239,8 +333,8 @@ public final class RepoCompilerRI {
             compileSpec(specFile);
 
             return outErrors.isEmpty();
-        } catch (Exception ex) {
-            addError(ex.getMessage());
+        } catch (Throwable ex) {
+            addException(ex);
         } finally {
             if ((onErrors != null) && !outErrors.isEmpty()) {
                 onErrors.accept(outErrors);
@@ -277,6 +371,7 @@ public final class RepoCompilerRI {
         String schemaName = null;
         List<String> schemaLines = null;
         List<String> ifaceLines = null;
+        String title = null;
         String version = null;
         var lineNum = 0;
         var isHeader = true;
@@ -300,6 +395,11 @@ public final class RepoCompilerRI {
                         if (m.matches()) {
                             version = m.group("ver");
                             trace("Found spec version {0}", version);
+                        } else if (title == null) {
+                            // skip <pre>
+                            if (!line.startsWith("<")) {
+                                title = line;
+                            }
                         }
                     }
                 }
@@ -381,10 +481,36 @@ public final class RepoCompilerRI {
 
             content = processMarkdown(content);
 
+            // ---
+            var parentName = specFile.getParent();
+            assert (parentName != null);
+            parentName = parentName.getFileName();
+            assert (parentName != null);
+            var treeType = parentName.toString().equals("draft") ? "Draft" : "Final";
+
+            // ---
+            {
+                var params = new HashMap<String, Object>();
+                params.put("title", title);
+                params.put("version", version);
+                params.put("content", content);
+                params.put("specfile", fileName);
+                params.put("type", treeType);
+                var tplOut = new StringOutput();
+                tplEngine.render(SPEC_TPL, params, tplOut);
+                content = tplOut.toString();
+            }
+
+            // ---
             fileName = Paths.get(fileName.toString().replaceAll("\\.[a-zA-Z0-9]+$", HTML_EXT));
             writeFile(previewDir, fileName, version, content);
-        } catch (Exception ex) {
-            addError(ex.getMessage());
+
+            if (subTreeList != null) {
+                subTreeList.add(
+                        new IndexItem(String.format("%s — v%s %s", title, version, treeType), fileName.toString()));
+            }
+        } catch (Throwable ex) {
+            addException(ex);
         } finally {
             popContext();
         }
@@ -407,8 +533,8 @@ public final class RepoCompilerRI {
                 tree = yamlMapper.readTree(raw);
             } catch (Exception yamlEx) {
                 addError("failed to parse either as JSON or YAML");
-                addError("{0}", jsonEx.getMessage());
-                addError("{0}", yamlEx.getMessage());
+                addException(jsonEx);
+                addException(yamlEx);
                 return;
             }
         }

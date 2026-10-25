@@ -1,4 +1,7 @@
+<pre>
+Broken JSON
 Version: 1.2
+</pre>
 
 `Iface{`
 

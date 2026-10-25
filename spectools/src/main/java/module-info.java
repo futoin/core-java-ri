@@ -16,6 +16,7 @@
  */
 
 /** FutoIn Core SpecTools Reference Implementation for Java */
+@SuppressWarnings("requires-automatic")
 module org.futoin.ri.spectools {
     exports org.futoin.ri.spectools;
 
@@ -25,6 +26,8 @@ module org.futoin.ri.spectools {
     requires tools.jackson.dataformat.yaml;
     requires com.networknt.schema;
     requires org.commonmark;
+    requires gg.jte;
+    requires gg.jte.runtime;
     requires java.net.http;
     requires java.logging;
 
