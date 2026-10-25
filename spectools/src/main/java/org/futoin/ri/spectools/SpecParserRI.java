@@ -50,6 +50,8 @@ import tools.jackson.core.JsonParser;
 import tools.jackson.core.JsonToken;
 import tools.jackson.core.ObjectReadContext;
 import tools.jackson.core.ObjectWriteContext;
+import tools.jackson.core.StreamReadFeature;
+import tools.jackson.core.StreamWriteFeature;
 import tools.jackson.core.json.JsonFactory;
 import tools.jackson.core.util.JsonRecyclerPools;
 
@@ -161,6 +163,9 @@ public final class SpecParserRI implements SpecParser {
     static JsonFactory createJsonFactory() {
         return JsonFactory.builder()
                 .recyclerPool(JsonRecyclerPools.nonRecyclingPool())
+                .enable(StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION)
+                .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
+                .enable(StreamWriteFeature.WRITE_BIGDECIMAL_AS_PLAIN)
                 .build();
     }
 
@@ -1690,9 +1695,10 @@ public final class SpecParserRI implements SpecParser {
                         }
 
                         if (newDefault == null) {
-                            pushContext(MessageFormat.format(
-                                    "{0}[{1}]:{2}", (funcDef.isEvent() ? "events" : "funcs"), funcName, paramName));
+                            pushFuncContext(funcDef);
+                            pushContext(paramName);
                             addError("default value does not match parameter type");
+                            popContext();
                             popContext();
                         } else {
                             defaultValue = newDefault;

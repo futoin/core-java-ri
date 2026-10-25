@@ -21,6 +21,10 @@ module org.futoin.ri.spectools {
 
     requires transitive org.futoin.api;
     requires tools.jackson.core;
+    requires tools.jackson.databind;
+    requires tools.jackson.dataformat.yaml;
+    requires com.networknt.schema;
+    requires org.commonmark;
     requires java.net.http;
     requires java.logging;
 
