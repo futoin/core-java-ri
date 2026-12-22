@@ -26,10 +26,14 @@ import gg.jte.output.StringOutput;
 import gg.jte.resolve.DirectoryCodeResolver;
 import gg.jte.resolve.ResourceCodeResolver;
 import java.io.CharArrayWriter;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.text.MessageFormat;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -69,7 +73,7 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
  *    spec-tpl.html - HTML template to use for the generated output
  * </pre>
  */
-public final class RepoCompilerRI {
+public final class RepoCompilerRI implements AutoCloseable {
     /**
      * Represents index item for templates
      * @param title Spec title
@@ -78,34 +82,34 @@ public final class RepoCompilerRI {
     public static record IndexItem(String title, String filename) {}
 
     /** JUL */
-    private Logger LOGGER = Logger.getLogger(RepoCompilerRI.class.getName());
+    private final Logger LOGGER = Logger.getLogger(RepoCompilerRI.class.getName());
 
     /** Markdown spec extension */
-    private static String MD_EXT = ".md";
+    private static final String MD_EXT = ".md";
 
     /** HTML extension */
-    private static String HTML_EXT = ".html";
+    private static final String HTML_EXT = ".html";
 
     /** FTN3 Iface extension */
-    private static String IFACE_EXT = "-iface.json";
+    private static final String IFACE_EXT = "-iface.json";
 
     /** JSON Schema extension */
-    private static String SCHEMA_EXT = "-schema.json";
+    private static final String SCHEMA_EXT = "-schema.json";
 
     /** Placeholder for the current spec version auto-replace */
-    private static String VER_PLACEHOLDER = "{ver}";
+    private static final String VER_PLACEHOLDER = "{ver}";
 
     /** Template folder for overrides */
-    private static String TPL_DIR = "tpl";
+    private static final String TPL_DIR = "tpl";
 
     /** HTML template for spec rendering */
-    private static String SPEC_TPL = "spec.jte";
+    private static final String SPEC_TPL = "spec.jte";
 
     /** HTML template for defailt sub-tree preview index rendering */
-    private static String INDEX_TPL = "index.jte";
+    private static final String INDEX_TPL = "index.jte";
 
     /** HTML template for default main index rendering */
-    private static String MAIN_TPL = "main.jte";
+    private static final String MAIN_TPL = "main.jte";
 
     /** Repository root path */
     private Path repoRoot;
@@ -117,13 +121,13 @@ public final class RepoCompilerRI {
     private final ArrayDeque<String> context = new ArrayDeque<>();
 
     /** spec loader */
-    private SpecToolRI specTool = new SpecToolRI(true);
+    private final SpecToolRI specTool = new SpecToolRI(true);
 
     /** spec parser */
-    private SpecParserRI specParser = new SpecParserRI(specTool);
+    private final SpecParserRI specParser = new SpecParserRI(specTool);
 
     /** Relaxed JSON factory */
-    private JsonFactory relaxedJsonFactory = JsonFactory.builder()
+    private final JsonFactory relaxedJsonFactory = JsonFactory.builder()
             .enable(JsonReadFeature.ALLOW_JAVA_COMMENTS)
             .enable(JsonReadFeature.ALLOW_TRAILING_COMMA)
             .enable(JsonReadFeature.ALLOW_UNQUOTED_PROPERTY_NAMES)
@@ -134,13 +138,16 @@ public final class RepoCompilerRI {
             .build();
 
     /** Relaxed JSON mapper */
-    private JsonMapper relaxedJsonMapper = new JsonMapper(relaxedJsonFactory);
+    private final JsonMapper relaxedJsonMapper = new JsonMapper(relaxedJsonFactory);
 
     /** YAML mapper */
-    private YAMLMapper yamlMapper = new YAMLMapper(new YAMLAnchorReplayingFactory());
+    private final YAMLMapper yamlMapper = new YAMLMapper(new YAMLAnchorReplayingFactory());
+
+    /** A temporary folder for JTE compiled classes */
+    private final Path jteTmpClassesPath;
 
     /** HTML rendering engine */
-    private TemplateEngine tplEngine;
+    private final TemplateEngine tplEngine;
 
     /** list of rendered files under sub-tree */
     private List<IndexItem> subTreeList = null;
@@ -165,7 +172,35 @@ public final class RepoCompilerRI {
             resolver = new ResourceCodeResolver("tpl", getClass().getClassLoader());
         }
 
-        tplEngine = TemplateEngine.create(resolver, ContentType.Html);
+        try {
+            jteTmpClassesPath = Files.createTempDirectory("jte-classes");
+        } catch (Throwable ex) {
+            addException(ex);
+            throw new RuntimeException(ex);
+        }
+        tplEngine = TemplateEngine.create(resolver, jteTmpClassesPath, ContentType.Html);
+    }
+
+    public void close() throws IOException {
+        if (jteTmpClassesPath != null) {
+            Files.walkFileTree(jteTmpClassesPath, new SimpleFileVisitor<Path>() {
+                @Override
+                public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
+                    Files.delete(file);
+                    return FileVisitResult.CONTINUE;
+                }
+
+                @Override
+                public FileVisitResult postVisitDirectory(Path dir, IOException e) throws IOException {
+                    if (e == null) {
+                        Files.delete(dir);
+                        return FileVisitResult.CONTINUE;
+                    } else {
+                        throw e;
+                    }
+                }
+            });
+        }
     }
 
     /**
