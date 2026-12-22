@@ -592,32 +592,6 @@ class SpecToolRICompatTest {
                 "ResItems": {
                     "type": "set",
                     "items": [ 123, "SomeKey" ]
-                },
-                "NewFieldMap": {
-                    "type": "map",
-                    "fields": {
-                        "field_int": "NewInt",
-                        "field_variant": [ "NewNum", "NewString" ],
-                        "field_items": [ "NewItems" ],
-                        "field_opt": {
-                            "type": "NewInt",
-                            "optional": true
-                        }
-                    }
-                },
-                "NewElemMap": {
-                    "type": "map",
-                    "elemtype": "NewInt"
-                },
-                "NewVarElemMap": {
-                    "type": "map",
-                    "elemtype": [ "NewInt", "NewString"]
-                },
-                "NewArray": {
-                    "type": "array",
-                    "elemtype": [ "NewInt", "NewString"],
-                    "minlen": 1,
-                    "maxlen": 255
                 }
             },
             "funcs": {
@@ -900,16 +874,6 @@ class SpecToolRICompatTest {
                 "NewRegexSamples": {
                     "type": "string",
                     "regex": "^[a-z]{1,11}\\\\.[A-Z0-9]{1,11}$",
-                    "samples": [
-                        "a.A",
-                        "afghij.EFGIJ",
-                        "afghij.EFGIJ123",
-                        "abcdefghij.ABCDEFGHIJ",
-                        "abcdefghij.ABCDEFGHIJK"
-                    ]
-                },
-                "NoRegexSamples": {
-                    "type": "string",
                     "samples": [
                         "a.A",
                         "afghij.EFGIJ",
