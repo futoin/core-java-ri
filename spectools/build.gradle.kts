@@ -1,4 +1,8 @@
 
+plugins {
+    id("futoin-java-library")
+    id("futoin-api-deps")
+}
 dependencies {
     implementation(platform("tools.jackson:jackson-bom:3.3.1"))
     implementation("tools.jackson.core:jackson-core")
