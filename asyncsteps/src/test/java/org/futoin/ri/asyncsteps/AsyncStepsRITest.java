@@ -1575,6 +1575,9 @@ class AsyncStepsRITest {
                     data.cancel_called = true;
                 });
                 wait.complete(null);
+                asi.add((asi2) -> {
+                    asi2.waitExternal();
+                });
             });
 
             var p = $as.promise();
