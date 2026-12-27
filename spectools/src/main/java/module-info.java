@@ -16,7 +16,7 @@
  */
 
 /** FutoIn Core SpecTools Reference Implementation for Java */
-@SuppressWarnings("requires-automatic")
+@SuppressWarnings({"requires-automatic", "opens"})
 module org.futoin.ri.spectools {
     exports org.futoin.ri.spectools;
 
@@ -30,6 +30,8 @@ module org.futoin.ri.spectools {
     requires gg.jte.runtime;
     requires java.net.http;
     requires java.logging;
+
+    opens org.futoin.ri.spectools.tpl;
 
     provides org.futoin.api.spec.SpecTool with
             org.futoin.ri.spectools.SpecToolRI;

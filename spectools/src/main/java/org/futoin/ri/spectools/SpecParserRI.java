@@ -3244,6 +3244,16 @@ public final class SpecParserRI implements SpecParser {
             spec.types().ifPresent((types) -> {
                 g.writeObjectPropertyStart("types");
                 types.forEach((typeName, typeDef) -> {
+                    if (!compiledSpec && typeDef.variation().isPresent()) {
+                        g.writeArrayPropertyStart(typeName);
+                        for (var t : typeDef.variation().get()) {
+                            g.writeString(t.itemName());
+                        }
+                        g.writeEndArray();
+
+                        return;
+                    }
+
                     g.writeObjectPropertyStart(typeName);
 
                     if (compiledSpec) {

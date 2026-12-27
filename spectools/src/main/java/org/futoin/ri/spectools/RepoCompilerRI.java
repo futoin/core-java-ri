@@ -164,11 +164,25 @@ public final class RepoCompilerRI implements AutoCloseable {
 
         var repoTplDir = repoRoot.resolve(TPL_DIR);
         CodeResolver resolver;
+        String tplLocation;
 
         if (Files.isDirectory(repoTplDir)) {
             resolver = new DirectoryCodeResolver(repoTplDir);
+            tplLocation = repoTplDir.toString();
+            LOGGER.fine(String.format("Using repo template folder: '%s'", tplLocation));
         } else {
-            resolver = new ResourceCodeResolver("tpl", getClass().getClassLoader());
+            var cl = getClass().getClassLoader();
+            resolver = new ResourceCodeResolver("org/futoin/ri/spectools/tpl", cl);
+            tplLocation = String.format("loader of '%s'", getClass());
+            LOGGER.fine(String.format("Using %s", tplLocation));
+        }
+
+        for (var t : List.of(SPEC_TPL, INDEX_TPL, MAIN_TPL)) {
+            if (!resolver.exists(t)) {
+                var errMsg = String.format("Template '%s' is not available at '%s'", t, tplLocation);
+                LOGGER.severe(errMsg);
+                throw new RuntimeException(errMsg);
+            }
         }
 
         try {
@@ -507,6 +521,7 @@ public final class RepoCompilerRI implements AutoCloseable {
 
             if (!specEnd) {
                 addError("spec end not found: ''{0}''", SPEC_END);
+                return;
             }
 
             String content = String.join("\n", specLines);
