@@ -1,7 +1,8 @@
 === (next) ===
 CHANGED: dependency maintenance
-WIP: FTN3 v1.9 spectools reference implementation
+NEW: FTN3 v1.9 spectools reference implementation
 NEW: FTN3 v1.10 preview features
+NEW: experimental "futoin" CLI
 
 === 1.0.0 (2026-10-04) ===
 NEW: FTN12 AsyncSteps reference implementation

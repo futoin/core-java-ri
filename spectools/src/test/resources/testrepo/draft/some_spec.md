@@ -2,7 +2,7 @@
 Some spec
 Version: 0.1DV
 Date: 1901-01-01
-Copyright: 2014-2026 FutoIn Project (http://futoin.org)
+Copyright: 2014-2026 FutoIn Project (https://futoin.org)
 Authors: Some Author
 </pre>
 

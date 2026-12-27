@@ -50,9 +50,12 @@ import tools.jackson.core.JsonParser;
 import tools.jackson.core.JsonToken;
 import tools.jackson.core.ObjectReadContext;
 import tools.jackson.core.ObjectWriteContext;
+import tools.jackson.core.PrettyPrinter;
 import tools.jackson.core.StreamReadFeature;
 import tools.jackson.core.StreamWriteFeature;
 import tools.jackson.core.json.JsonFactory;
+import tools.jackson.core.util.DefaultIndenter;
+import tools.jackson.core.util.DefaultPrettyPrinter;
 import tools.jackson.core.util.JsonRecyclerPools;
 
 /**
@@ -167,6 +170,31 @@ public final class SpecParserRI implements SpecParser {
                 .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
                 .enable(StreamWriteFeature.WRITE_BIGDECIMAL_AS_PLAIN)
                 .build();
+    }
+
+    /**
+     * Get object write context with pretty-printing configuration.
+     * @param prettyPrint enable pretty printing
+     * @return the context for JsonGenerator
+     * @hidden
+     */
+    static ObjectWriteContext getObjectWriteContext(boolean prettyPrint) {
+        if (!prettyPrint) {
+            return ObjectWriteContext.empty();
+        }
+
+        return new ObjectWriteContext.Base() {
+            @Override
+            public PrettyPrinter getPrettyPrinter() {
+                var indenter = new DefaultIndenter()/*.withIndent("    ")*/;
+                return new DefaultPrettyPrinter().withArrayIndenter(indenter).withObjectIndenter(indenter);
+            }
+
+            @Override
+            public boolean hasPrettyPrinter() {
+                return true;
+            }
+        };
     }
 
     /**
@@ -3170,7 +3198,7 @@ public final class SpecParserRI implements SpecParser {
      */
     private String dumpSpec(IfaceSpec spec, boolean forSignature) {
         try (var buf = new CharArrayWriter();
-                var g = jsonFactory.createGenerator(ObjectWriteContext.empty(), buf)) {
+                var g = jsonFactory.createGenerator(getObjectWriteContext(!forSignature), buf)) {
             g.writeStartObject();
             // ---
             var compiledSpec =

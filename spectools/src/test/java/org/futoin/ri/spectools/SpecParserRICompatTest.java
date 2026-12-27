@@ -93,8 +93,10 @@ class SpecToolRICompatTest {
             check = parser.checkBackwardCompat(ifaceSpec, null);
         }
 
-        assertThat(outErrors.stream().toArray())
-                .isEqualTo(new String[] {"spec: Failed to load the previous minor spec: 'com.example.test:1.2'"});
+        assertThat(outErrors.stream().toArray()).isEqualTo(new String[] {
+            "Failed to load spec: 'com.example.test:1.2'",
+            "spec: Failed to load the previous minor spec: 'com.example.test:1.2'",
+        });
         assertFalse(check);
         assertNotNull(ifaceSpec);
     }
@@ -119,8 +121,10 @@ class SpecToolRICompatTest {
             check = parser.checkBackwardCompat(ifaceSpec, (errs) -> outErrors.addAll(errs));
         }
 
-        assertThat(outErrors.stream().toArray())
-                .isEqualTo(new String[] {"spec: Failed to load spec import:'com.example.import:1.99'"});
+        assertThat(outErrors.stream().toArray()).isEqualTo(new String[] {
+            "Failed to load spec: 'com.example.import:1.99'",
+            "spec: Failed to load spec import:'com.example.import:1.99'",
+        });
         assertFalse(check);
         assertNull(ifaceSpec);
     }

@@ -296,6 +296,9 @@ public final class SpecToolRI implements SpecTool {
         for (var tree : new String[] {"final", "draft"}) {
             var fullPath = specDir.resolve(MessageFormat.format("{0}/meta/{1}", tree, fileName));
             var scheme = fullPath.getScheme();
+            if (scheme == null) {
+                throw new IllegalStateException(MessageFormat.format("Missing scheme for specdir ''{0}''", specDir));
+            }
             var provider = schemeProviders_.get(scheme);
 
             if (provider == null) {
@@ -350,7 +353,9 @@ public final class SpecToolRI implements SpecTool {
         }
 
         if (rawJson == null) {
-            LOGGER.warning(MessageFormat.format("Failed to load spec: ''{0}''", ifaceVer));
+            var errMsg = MessageFormat.format("Failed to load spec: ''{0}''", ifaceVer);
+            LOGGER.fine(errMsg);
+            onErrors.accept(List.of(errMsg));
             return Optional.empty();
         }
 

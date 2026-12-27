@@ -44,7 +44,6 @@ import java.util.logging.Logger;
 import java.util.regex.Pattern;
 import org.commonmark.parser.Parser;
 import org.commonmark.renderer.html.HtmlRenderer;
-import tools.jackson.core.ObjectWriteContext;
 import tools.jackson.core.StreamReadFeature;
 import tools.jackson.core.StreamWriteFeature;
 import tools.jackson.core.json.JsonFactory;
@@ -217,7 +216,7 @@ public final class RepoCompilerRI implements AutoCloseable {
      * @param repoRoot root of the specs repo to compile.
      * @return instance
      */
-    static RepoCompilerRI create(Path repoRoot) {
+    public static RepoCompilerRI create(Path repoRoot) {
         return new RepoCompilerRI(repoRoot);
     }
 
@@ -606,7 +605,7 @@ public final class RepoCompilerRI implements AutoCloseable {
         }
 
         try (var buf = new CharArrayWriter();
-                var g = relaxedJsonFactory.createGenerator(ObjectWriteContext.empty(), buf)) {
+                var g = relaxedJsonFactory.createGenerator(SpecParserRI.getObjectWriteContext(true), buf)) {
             relaxedJsonMapper.writeTree(g, tree);
             g.flush();
             raw = buf.toString();
@@ -654,7 +653,7 @@ public final class RepoCompilerRI implements AutoCloseable {
 
         // Write out
         try (var buf = new CharArrayWriter();
-                var g = relaxedJsonFactory.createGenerator(ObjectWriteContext.empty(), buf)) {
+                var g = relaxedJsonFactory.createGenerator(SpecParserRI.getObjectWriteContext(true), buf)) {
             relaxedJsonMapper.writeTree(g, tree);
             g.flush();
             var content = buf.toString();

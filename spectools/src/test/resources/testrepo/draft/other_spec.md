@@ -2,7 +2,7 @@
 Other spec
 Version: 1.23DV
 Date: 2101-12-31
-Copyright: 2014-2026 FutoIn Project (http://futoin.org)
+Copyright: 2014-2026 FutoIn Project (https://futoin.org)
 Authors: Some Author
 </pre>
 
