@@ -117,6 +117,9 @@ public final class SpecToolRI implements SpecTool {
     /** Read-only concurrent view for search paths */
     private final List<URI> specDirsView_ = Collections.unmodifiableList(specDirs_);
 
+    /** Supported spec sub-trees */
+    private final List<String> specSubTrees_;
+
     /** Scheme providers */
     private final ConcurrentHashMap<String, SchemeProvider> schemeProviders_ = new ConcurrentHashMap<>();
 
@@ -144,7 +147,17 @@ public final class SpecToolRI implements SpecTool {
      * @param useInstanceCache if true, setup instance cache
      */
     public SpecToolRI(boolean useInstanceCache) {
+        this(useInstanceCache, true);
+    }
+
+    /**
+     * Default c-tor with option to configure a cache only for this instance.
+     * @param useInstanceCache if true, setup instance cache
+     * @param allowDraft if true, allow draft spec loading
+     */
+    public SpecToolRI(boolean useInstanceCache, boolean allowDraft) {
         instanceCache_ = useInstanceCache ? new ProxyIfaceCacheRI(GLOBAL_CACHE) : GLOBAL_CACHE;
+        specSubTrees_ = allowDraft ? List.of("final", "draft") : List.of("final");
     }
 
     /**
@@ -293,7 +306,7 @@ public final class SpecToolRI implements SpecTool {
      * @hidden
      */
     private String retrieveSpec(URI specDir, String fileName) {
-        for (var tree : new String[] {"final", "draft"}) {
+        for (var tree : specSubTrees_) {
             var fullPath = specDir.resolve(MessageFormat.format("{0}/meta/{1}", tree, fileName));
             var scheme = fullPath.getScheme();
             if (scheme == null) {

@@ -33,7 +33,9 @@ class RepoCompilerRITest {
     @Test
     void testCompile(@TempDir Path tempDir) throws Exception {
         FileUtils.copyDirectory(Paths.get("src/test/resources/testrepo").toFile(), tempDir.toFile());
-        try (var repoCompiler = RepoCompilerRI.create(tempDir)) {
+        Files.writeString(tempDir.resolve("draft/index.md"), "TEST_INDEX");
+        {
+            var repoCompiler = RepoCompilerRI.create(tempDir);
             var outErrors = new ArrayList<>();
             var res = repoCompiler.compileAllSpecs((errors) -> outErrors.addAll(errors));
 
@@ -44,8 +46,6 @@ class RepoCompilerRITest {
             }
 
             FileUtils.copyDirectory(tempDir.toFile(), repoResult.toFile());
-
-            assertFalse(res);
 
             assertThat(outErrors.stream().toArray()).usingRecursiveComparison().isEqualTo(new String[] {
                 "repo:final/broken_json.md: missing 'iface' name",
@@ -67,8 +67,10 @@ class RepoCompilerRITest {
                 "repo:final/nested_schema.md: new schema tag in the middle of existing at line 5",
                 "repo:final/no_header.md: found spec header end without Version tag.",
                 "repo:final/schema_end.md: schema end tag without start tag line 3",
+                "repo:draft/index.md: spec end not found: '=END OF SPEC='",
                 "repo:draft/other_spec.md: spec end not found: '=END OF SPEC='",
             });
+            assertFalse(res);
 
             assertTrue(Files.exists(tempDir.resolve("draft/meta/com.example.some.base-0.1-iface.json")));
             assertTrue(Files.isSymbolicLink(tempDir.resolve("draft/meta/com.example.some.base-0-iface.json")));
@@ -77,6 +79,31 @@ class RepoCompilerRITest {
             assertTrue(Files.exists(tempDir.resolve("draft/meta/com.example.some.import-0.1-iface.json")));
             assertTrue(Files.exists(tempDir.resolve("draft/meta/example-broken-0.1-schema.json")));
             assertTrue(Files.exists(tempDir.resolve("draft/meta/example-futoin-request-0.1-schema.json")));
+
+            outErrors.clear();
+            res = repoCompiler.compileSpec(tempDir.resolve("draft/some_spec.md"), (errors) -> outErrors.addAll(errors));
+            assertThat(outErrors).isEmpty();
+            assertTrue(res);
+
+            outErrors.clear();
+            res = repoCompiler.validateMetaFile(
+                    tempDir.resolve("draft/meta/example-futoin-request-0.1-schema.json"), (errors) -> outErrors.addAll(errors));
+            assertThat(outErrors).isEmpty();
+            assertTrue(res);
+
+            outErrors.clear();
+            res = repoCompiler.validateMetaFile(
+                    tempDir.resolve("draft/meta/com.example.some.base-0.1-iface.json"), (errors) -> outErrors.addAll(errors));
+            assertThat(outErrors).isEmpty();
+            assertTrue(res);
+
+            outErrors.clear();
+            res = repoCompiler.validateAllMeta((errors) -> outErrors.addAll(errors));
+            assertThat(outErrors.stream().toArray()).usingRecursiveComparison().isEqualTo(new String[] {
+                "repo:final/meta/com.example.test-1.0-iface.json: Failed to load spec: 'com.example.import:1.0'",
+                "repo:final/meta/com.example.test-1.0-iface.json: spec: Failed to load spec import:'com.example.import:1.0'"
+            });
+            assertFalse(res);
 
             var specTool = new SpecToolRI(true);
             specTool.addFileProvider();
@@ -91,15 +118,95 @@ class RepoCompilerRITest {
     }
 
     @Test
-    void noRepoTrees(@TempDir Path tempDir) throws Exception {
-        Files.write(tempDir.resolve("final"), new byte[] {1, 2, 3});
-        try (var repoCompiler = RepoCompilerRI.create(tempDir)) {
+    void noRepoRoot(@TempDir Path tempDir) throws Exception {
+        {
+            var repoCompiler = RepoCompilerRI.create(tempDir.resolve("missing"));
             var outErrors = new ArrayList<>();
             var res = repoCompiler.compileAllSpecs((errors) -> outErrors.addAll(errors));
+            assertThat(outErrors.stream().toArray()).usingRecursiveComparison().isEqualTo(new String[] {
+                "repo: Repository root does not exist",
+            });
             assertFalse(res);
+
+            outErrors.clear();
+            res = repoCompiler.compileSpec(tempDir.resolve("draft/somespec.md"), (errors) -> outErrors.addAll(errors));
+            assertThat(outErrors.stream().toArray()).usingRecursiveComparison().isEqualTo(new String[] {
+                "repo: The file must be under 'draft' or 'final' sub-tree: ../draft/somespec.md",
+            });
+            assertFalse(res);
+
+            outErrors.clear();
+            res = repoCompiler.validateAllMeta((errors) -> outErrors.addAll(errors));
+            assertThat(outErrors.stream().toArray()).usingRecursiveComparison().isEqualTo(new String[] {
+                "repo: Repository root does not exist",
+            });
+            assertFalse(res);
+
+            outErrors.clear();
+            res = repoCompiler.validateMetaFile(
+                    tempDir.resolve("draft/meta/iface-iface.json"), (errors) -> outErrors.addAll(errors));
+            assertThat(outErrors.stream().toArray()).usingRecursiveComparison().isEqualTo(new String[] {
+                "repo: The file must be under 'draft' or 'final' sub-tree: ../draft/meta/iface-iface.json",
+            });
+            assertFalse(res);
+        }
+    }
+
+    @Test
+    void noRepoTrees(@TempDir Path tempDir) throws Exception {
+        Files.write(tempDir.resolve("final"), new byte[] {1, 2, 3});
+        {
+            var repoCompiler = RepoCompilerRI.create(tempDir);
+            var outErrors = new ArrayList<>();
+            var res = repoCompiler.compileAllSpecs((errors) -> outErrors.addAll(errors));
             assertThat(outErrors.stream().toArray()).usingRecursiveComparison().isEqualTo(new String[] {
                 "repo: 'final' is not a directory", "repo: 'draft' tree is missing",
             });
+            assertFalse(res);
+
+            outErrors.clear();
+            res = repoCompiler.validateAllMeta((errors) -> outErrors.addAll(errors));
+            assertThat(outErrors.stream().toArray()).usingRecursiveComparison().isEqualTo(new String[] {
+                "repo: 'final/meta' tree is missing", "repo: 'draft/meta' tree is missing",
+            });
+            assertFalse(res);
+        }
+    }
+
+    @Test
+    void emptyRepo(@TempDir Path tempDir) throws Exception {
+        Files.createDirectory(tempDir.resolve("final"));
+        Files.createDirectory(tempDir.resolve("draft"));
+        Files.createDirectory(tempDir.resolve("tpl"));
+        {
+            var repoCompiler = RepoCompilerRI.create(tempDir);
+            var outErrors = new ArrayList<>();
+            var res = repoCompiler.compileAllSpecs((errors) -> outErrors.addAll(errors));
+            assertThat(outErrors).isEmpty();
+            assertTrue(res);
+
+            Files.write(tempDir.resolve("final/meta"), new byte[] {1, 2, 3});
+            outErrors.clear();
+            res = repoCompiler.validateAllMeta((errors) -> outErrors.addAll(errors));
+            assertThat(outErrors.stream().toArray()).usingRecursiveComparison().isEqualTo(new String[] {
+                "repo: 'final/meta' is not a directory", "repo: 'draft/meta' tree is missing",
+            });
+            assertFalse(res);
+
+            Files.delete(tempDir.resolve("final/meta"));
+            Files.createDirectory(tempDir.resolve("final").resolve("meta"));
+            outErrors.clear();
+            res = repoCompiler.validateAllMeta((errors) -> outErrors.addAll(errors));
+            assertThat(outErrors.stream().toArray()).usingRecursiveComparison().isEqualTo(new String[] {
+                "repo: 'draft/meta' tree is missing",
+            });
+            assertFalse(res);
+
+            Files.createDirectory(tempDir.resolve("draft").resolve("meta"));
+            outErrors.clear();
+            res = repoCompiler.validateAllMeta((errors) -> outErrors.addAll(errors));
+            assertThat(outErrors).isEmpty();
+            assertTrue(res);
         }
     }
 }

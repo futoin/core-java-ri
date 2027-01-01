@@ -17,10 +17,10 @@
 
 package org.futoin.ri.spectools;
 
+import com.networknt.schema.SchemaLocation;
 import com.networknt.schema.SchemaRegistry;
 import com.networknt.schema.SpecificationVersion;
 import java.io.CharArrayWriter;
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -36,6 +36,7 @@ import java.util.logging.Logger;
 import java.util.regex.Pattern;
 import org.commonmark.parser.Parser;
 import org.commonmark.renderer.html.HtmlRenderer;
+import org.futoin.api.spec.RepoCompiler;
 import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.TemplateSpec;
 import org.thymeleaf.context.Context;
@@ -70,7 +71,7 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
  *    spec-tpl.html - HTML template to use for the generated output
  * </pre>
  */
-public final class RepoCompilerRI implements AutoCloseable {
+public final class RepoCompilerRI implements RepoCompiler {
     /**
      * Represents index item for templates
      * @param title Spec title
@@ -81,26 +82,8 @@ public final class RepoCompilerRI implements AutoCloseable {
     /** JUL */
     private final Logger LOGGER = Logger.getLogger(RepoCompilerRI.class.getName());
 
-    /** Markdown spec extension */
-    private static final String MD_EXT = ".md";
-
-    /** HTML extension */
-    private static final String HTML_EXT = ".html";
-
-    /** FTN3 Iface extension */
-    private static final String IFACE_EXT = "-iface.json";
-
-    /** JSON Schema extension */
-    private static final String SCHEMA_EXT = "-schema.json";
-
-    /** Placeholder for the current spec version auto-replace */
-    private static final String VER_PLACEHOLDER = "{ver}";
-
     /** Path to bundled template resources in the JAR */
     private static final String SPECTOOLS_RESOURCE_PATH = "org/futoin/ri/spectools/tpl/";
-
-    /** Template folder for overrides */
-    private static final String TPL_DIR = "tpl";
 
     /** HTML template for spec rendering */
     private static final TemplateSpec SPEC_TPL = new TemplateSpec("spec.html", TemplateMode.HTML);
@@ -120,11 +103,17 @@ public final class RepoCompilerRI implements AutoCloseable {
     /** error context */
     private final ArrayDeque<String> context = new ArrayDeque<>();
 
-    /** spec loader */
-    private final SpecToolRI specTool = new SpecToolRI(true);
+    /** spec loader for draft sub-tree */
+    private final SpecToolRI draftSpecTool = new SpecToolRI(true);
 
-    /** spec parser */
-    private final SpecParserRI specParser = new SpecParserRI(specTool);
+    /** spec parser for draft sub-tree */
+    private final SpecParserRI draftSpecParser = new SpecParserRI(draftSpecTool);
+
+    /** spec loader for final-only */
+    private final SpecToolRI finalSpecTool = new SpecToolRI(true, false);
+
+    /** spec parser for final-only */
+    private final SpecParserRI finalSpecParser = new SpecParserRI(finalSpecTool);
 
     /** Relaxed JSON factory */
     private final JsonFactory relaxedJsonFactory = JsonFactory.builder()
@@ -157,8 +146,10 @@ public final class RepoCompilerRI implements AutoCloseable {
     private RepoCompilerRI(Path repoRoot) {
         this.repoRoot = repoRoot;
 
-        specTool.addFileProvider();
-        specTool.addSpecDir(repoRoot.toUri());
+        draftSpecTool.addFileProvider();
+        draftSpecTool.addSpecDir(repoRoot.toUri());
+        finalSpecTool.addFileProvider();
+        finalSpecTool.addSpecDir(repoRoot.toUri());
 
         var repoTplDir = repoRoot.resolve(TPL_DIR);
 
@@ -167,6 +158,7 @@ public final class RepoCompilerRI implements AutoCloseable {
             resolver.setPrefix(repoTplDir.toString() + "/");
             resolver.setTemplateMode(TemplateMode.HTML);
             resolver.setOrder(1);
+            resolver.setCheckExistence(true);
 
             LOGGER.fine(String.format("Using repo template folder: '%s'", repoTplDir));
 
@@ -185,8 +177,6 @@ public final class RepoCompilerRI implements AutoCloseable {
             tplEngine.addTemplateResolver(resolver);
         }
     }
-
-    public void close() throws IOException {}
 
     /**
      * Prepare the parser for new operation
@@ -247,6 +237,14 @@ public final class RepoCompilerRI implements AutoCloseable {
     }
 
     /**
+     * Add error to the output.
+     * @param errors list of errors
+     */
+    private void addErrors(List<String> errors) {
+        errors.forEach(e -> addError("{0}", e));
+    }
+
+    /**
      * Add trace to the logger.
      * @param msg message, including formatters
      * @param args optional formatting arguments
@@ -257,9 +255,7 @@ public final class RepoCompilerRI implements AutoCloseable {
     }
 
     /**
-     * Compile all updated by time specs files in the repository.
-     * @param onErrors callback to report human-readable errors.
-     * @return true if not errors are found
+     * {@InheritDoc}
      */
     public boolean compileAllSpecs(Consumer<List<String>> onErrors) {
         reset();
@@ -271,7 +267,7 @@ public final class RepoCompilerRI implements AutoCloseable {
                 throw new IllegalArgumentException("Repository root does not exist");
             }
 
-            for (var subname : new String[] {"final", "draft"}) {
+            for (var subname : new String[] {FINAL_DIR, DRAFT_DIR}) {
                 var subpath = repoRoot.resolve(subname);
 
                 if (!Files.exists(subpath)) {
@@ -286,7 +282,7 @@ public final class RepoCompilerRI implements AutoCloseable {
 
                 subTreeList = new ArrayList<>();
                 var state = new Object() {
-                    String indexFile = "index" + MD_EXT;
+                    String indexFile = "/index" + MD_EXT;
                     boolean customIndex = false;
                 };
 
@@ -296,7 +292,7 @@ public final class RepoCompilerRI implements AutoCloseable {
                         if (fNameStr.endsWith(MD_EXT)) {
                             compileSpec(fName);
 
-                            if (fNameStr.equals(state.indexFile)) {
+                            if (fNameStr.endsWith(state.indexFile)) {
                                 state.customIndex = true;
                             }
                         }
@@ -305,11 +301,11 @@ public final class RepoCompilerRI implements AutoCloseable {
 
                 if (!state.customIndex) {
                     var params = new HashMap<String, Object>();
-                    params.put("type", subname.equals("draft") ? "Draft" : "Final");
+                    params.put("type", subname.equals(DRAFT_DIR) ? "Draft" : "Final");
                     params.put("items", subTreeList);
                     var content = tplEngine.process(INDEX_TPL, new Context(Locale.ROOT, params));
 
-                    var previewDir = subpath.resolve("preview");
+                    var previewDir = subpath.resolve(PREVIEW_DIR);
                     Files.createDirectories(previewDir);
                     Files.write(previewDir.resolve("index.html"), content.getBytes(StandardCharsets.UTF_8));
                 }
@@ -337,10 +333,7 @@ public final class RepoCompilerRI implements AutoCloseable {
     }
 
     /**
-     * Compile all updated by time specs files in the repository.
-     * @param specFile under the repository
-     * @param onErrors callback to report human-readable errors.
-     * @return true if not errors are found
+     * {@InheritDoc}
      */
     public boolean compileSpec(Path specFile, Consumer<List<String>> onErrors) {
         reset();
@@ -363,16 +356,36 @@ public final class RepoCompilerRI implements AutoCloseable {
     }
 
     /**
+     * Identify if file is in draft sub-tree of the repo.
+     * @param relFile relative path
+     * @return true, if in draft sub-tree
+     */
+    private boolean isDraft(Path relFile) {
+        return switch (relFile.getName(0).toString()) {
+            case DRAFT_DIR -> true;
+            case FINAL_DIR -> false;
+            default ->
+                throw new IllegalArgumentException(
+                        String.format("The file must be under 'draft' or 'final' sub-tree: %s", relFile));
+        };
+    }
+
+    /**
      * Compile specific spec/
      * @param specFile under the repository
      */
     private void compileSpec(Path specFile) {
-        pushContext(repoRoot.relativize(specFile).toString());
+        var relSpecFile = repoRoot.relativize(specFile).normalize();
+        var isDraft = isDraft(relSpecFile);
+        var treeType = isDraft ? "Draft" : "Final";
+
+        // ---
+        pushContext(relSpecFile.toString());
 
         LOGGER.info(String.format("Compiling spec: %s", specFile));
 
-        final var metaDir = specFile.resolveSibling(Paths.get("meta"));
-        final var previewDir = specFile.resolveSibling(Paths.get("preview"));
+        final var metaDir = specFile.resolveSibling(Paths.get(META_DIR));
+        final var previewDir = specFile.resolveSibling(Paths.get(PREVIEW_DIR));
 
         final var IFACE_START = "`Iface{`";
         final var IFACE_END = "`}Iface`";
@@ -499,13 +512,6 @@ public final class RepoCompilerRI implements AutoCloseable {
             content = processMarkdown(content);
 
             // ---
-            var parentName = specFile.getParent();
-            assert (parentName != null);
-            parentName = parentName.getFileName();
-            assert (parentName != null);
-            var treeType = parentName.toString().equals("draft") ? "Draft" : "Final";
-
-            // ---
             {
                 var params = new HashMap<String, Object>();
                 params.put("title", title);
@@ -592,23 +598,22 @@ public final class RepoCompilerRI implements AutoCloseable {
             raw = buf.toString();
         }
 
-        var iface = specParser
-                .parse(raw, (errors) -> errors.forEach(err -> addError("{0}", err)))
-                .orElse(null);
+        var fileName = Paths.get(ifaceName + IFACE_EXT);
+        var isDraft = isDraft(repoRoot.relativize(metaDir.resolve(fileName)).normalize());
+        var specParser = isDraft ? draftSpecParser : finalSpecParser;
+
+        var iface = specParser.parse(raw, this::addErrors).orElse(null);
 
         if (iface == null) {
             return;
         }
 
-        var content = specParser
-                .dump(iface, (errors) -> errors.forEach(err -> addError("{0}", err)))
-                .orElse(null);
+        var content = specParser.dump(iface, this::addErrors).orElse(null);
 
         if (content == null) {
             return;
         }
 
-        var fileName = Paths.get(ifaceName + IFACE_EXT);
         writeFile(metaDir, fileName, version, content);
     }
 
@@ -625,7 +630,7 @@ public final class RepoCompilerRI implements AutoCloseable {
         var tree = relaxedJsonMapper.readTree(json);
 
         // Check schema itself
-        // TODO
+        validateJsonSchema(tree);
 
         // Try initialize the schema
         var schemaRegistry = SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12);
@@ -682,5 +687,126 @@ public final class RepoCompilerRI implements AutoCloseable {
         Files.createSymbolicLink(majorTarget, fullName);
         Files.deleteIfExists(baseTarget);
         Files.createSymbolicLink(baseTarget, majorName);
+    }
+
+    /**
+     * {@InheritDoc}
+     */
+    public boolean validateAllMeta(Consumer<List<String>> onErrors) {
+        reset();
+
+        LOGGER.info(String.format("Validating metadata in repository: %s", repoRoot));
+
+        try {
+            if (!Files.isDirectory(repoRoot)) {
+                throw new IllegalArgumentException("Repository root does not exist");
+            }
+
+            for (var subname : new String[] {FINAL_DIR, DRAFT_DIR}) {
+                var subpath = Paths.get(subname).resolve(META_DIR);
+                var repoSubpath = repoRoot.resolve(subpath);
+
+                if (!Files.exists(repoSubpath)) {
+                    addError("''{0}'' tree is missing", subpath);
+                    continue;
+                }
+
+                if (!Files.isDirectory(repoSubpath)) {
+                    addError("''{0}'' is not a directory", subpath);
+                    continue;
+                }
+
+                subTreeList = new ArrayList<>();
+
+                try (var stream = Files.list(repoSubpath)) {
+                    stream.sorted().forEachOrdered(fName -> {
+                        var fNameStr = fName.toString();
+                        if (fNameStr.endsWith(IFACE_EXT) || fNameStr.endsWith(SCHEMA_EXT)) {
+                            validateMetaFile(fName);
+                        }
+                    });
+                }
+            }
+
+            return outErrors.isEmpty();
+        } catch (Throwable ex) {
+            addException(ex);
+        } finally {
+            if ((onErrors != null) && !outErrors.isEmpty()) {
+                onErrors.accept(outErrors);
+            }
+
+            outErrors = null;
+            subTreeList = null;
+        }
+
+        return false;
+    }
+
+    /**
+     * {@InheritDoc}
+     */
+    public boolean validateMetaFile(Path file, Consumer<List<String>> onErrors) {
+        reset();
+
+        try {
+            validateMetaFile(file);
+
+            return outErrors.isEmpty();
+        } catch (Throwable ex) {
+            addException(ex);
+        } finally {
+            if ((onErrors != null) && !outErrors.isEmpty()) {
+                onErrors.accept(outErrors);
+            }
+
+            outErrors = null;
+        }
+
+        return false;
+    }
+
+    /**
+     * Validated specific compiled repository metadata file.
+     * @param metaFile metadata file, schema, iface or anything else supported.
+     */
+    private void validateMetaFile(Path metaFile) {
+        var relSpecFile = repoRoot.relativize(metaFile).normalize();
+        var isDraft = isDraft(relSpecFile);
+
+        // ---
+        pushContext(relSpecFile.toString());
+
+        try {
+            var fNameStr = metaFile.toString();
+            var data = Files.readString(metaFile);
+
+            if (fNameStr.endsWith(IFACE_EXT)) {
+                LOGGER.info(String.format("Validating iface metadata: %s", relSpecFile));
+                var specParser = isDraft ? draftSpecParser : finalSpecParser;
+                specParser.parse(data, this::addErrors);
+            } else if (fNameStr.endsWith(SCHEMA_EXT)) {
+                LOGGER.info(String.format("Validating schema metadata: %s", relSpecFile));
+                var tree = relaxedJsonMapper.readTree(data);
+                validateJsonSchema(tree);
+            }
+        } catch (Throwable ex) {
+            addException(ex);
+        } finally {
+            popContext();
+        }
+    }
+
+    /**
+     * Validate JSON Schema
+     * @param tree parsed schema
+     */
+    private void validateJsonSchema(JsonNode tree) {
+        var metaSchemaUri = tree.has("$schema")
+                ? tree.get("$schema").asString()
+                : SpecificationVersion.DRAFT_2020_12.getDialectId();
+        var registry = SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12);
+        var metaSchema = registry.getSchema(SchemaLocation.of(metaSchemaUri));
+        metaSchema.validate(tree).forEach(e -> addError("{0}", e.getMessage()));
     }
 }

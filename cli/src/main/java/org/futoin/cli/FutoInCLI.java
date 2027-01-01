@@ -334,7 +334,9 @@ public class FutoInCLI implements Runnable {
              */
             @Override
             public void run() {
-                try (var repoCompiler = RepoCompilerRI.create(repo.repoDir)) {
+                try {
+                    var repoCompiler = RepoCompilerRI.create(repo.repoDir);
+
                     if (specFiles != null && !specFiles.isEmpty()) {
                         specFiles.forEach((sf) -> {
                             repoCompiler.compileSpec(sf, FutoInCLI::handleErrors);
@@ -353,7 +355,7 @@ public class FutoInCLI implements Runnable {
         /**
          * "validate" sub-command
          */
-        @Command(description = "validation of specs in the repository", mixinStandardHelpOptions = true)
+        @Command(description = "validation of compiled metadata in the repository", mixinStandardHelpOptions = true)
         static class Validate implements Runnable {
             /** Parent */
             @ParentCommand
@@ -361,7 +363,7 @@ public class FutoInCLI implements Runnable {
 
             /** spec file */
             @Parameters(paramLabel = "SPECFILE", arity = "0..*", description = "Mardown spec file")
-            Path[] specFiles;
+            List<Path> specFiles;
 
             /** C-tor */
             Validate() {}
@@ -370,7 +372,23 @@ public class FutoInCLI implements Runnable {
              * Handle request
              */
             @Override
-            public void run() {}
+            public void run() {
+                try {
+                    var repoCompiler = RepoCompilerRI.create(repo.repoDir);
+
+                    if (specFiles != null && !specFiles.isEmpty()) {
+                        specFiles.forEach((sf) -> {
+                            repoCompiler.validateMetaFile(sf, FutoInCLI::handleErrors);
+                        });
+                    } else {
+                        repoCompiler.validateAllMeta(FutoInCLI::handleErrors);
+                    }
+                } catch (RuntimeException ex) {
+                    throw ex;
+                } catch (Exception ex) {
+                    throw new RuntimeException(ex);
+                }
+            }
         }
     }
 
