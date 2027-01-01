@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 FutoIn Project (https://futoin.org)
- * Copyright 2026 Andrey Galkin <andrey@futoin.org>
+ * Copyright 2026-2027 FutoIn Project (https://futoin.org)
+ * Copyright 2026-2027 Andrey Galkin <andrey@futoin.org>
  *
  * Licensed under the FutoIn Public License 1.0 (the "License");
  * you may not use this file except in compliance with the License.
