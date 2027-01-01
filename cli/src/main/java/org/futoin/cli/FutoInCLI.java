@@ -124,12 +124,12 @@ public class FutoInCLI implements Runnable {
     // ---
 
     /**
-     * "spec" sub-command
+     * "iface" sub-command
      */
-    @Command(description = "FTN3 spec tool", mixinStandardHelpOptions = true)
-    static class Spec implements Runnable {
+    @Command(description = "FTN3 iface tool", mixinStandardHelpOptions = true)
+    static class IfaceCmd implements Runnable {
         /** C-tor */
-        Spec() {}
+        IfaceCmd() {}
 
         /** Common SpecTool options */
         @Mixin
@@ -154,7 +154,7 @@ public class FutoInCLI implements Runnable {
         static class Load implements Runnable {
             /** Parent */
             @ParentCommand
-            Spec spec;
+            IfaceCmd ifaceCmd;
 
             /** input spec file */
             @Parameters(
@@ -171,11 +171,11 @@ public class FutoInCLI implements Runnable {
              */
             @Override
             public void run() {
-                var iface = spec.specToolArgs
+                var iface = ifaceCmd.specToolArgs
                         .specTool()
                         .loadIface(ifacever, FutoInCLI::handleErrors)
                         .get();
-                var parser = spec.specToolArgs.specParser();
+                var parser = ifaceCmd.specToolArgs.specParser();
                 var rawJson = parser.dump(iface, FutoInCLI::handleErrors).get();
                 System.out.print(rawJson);
             }
@@ -184,15 +184,15 @@ public class FutoInCLI implements Runnable {
         /**
          * "parse" sub-command
          */
-        @Command(description = "parse spec from raw JSON file", mixinStandardHelpOptions = true)
+        @Command(description = "parse iface from raw JSON file", mixinStandardHelpOptions = true)
         static class Parse implements Runnable {
             /** Parent */
             @ParentCommand
-            Spec spec;
+            IfaceCmd ifaceCmd;
 
             /** input spec file */
-            @Parameters(paramLabel = "INPUT", arity = "1", description = "Raw JSON spec file or '-' for stdin")
-            Path inputSpec;
+            @Parameters(paramLabel = "INPUT", arity = "1", description = "Raw JSON iface file or '-' for stdin")
+            Path inputIface;
 
             /** C-tor */
             Parse() {}
@@ -203,7 +203,7 @@ public class FutoInCLI implements Runnable {
             @Override
             public void run() {
                 try {
-                    var rawJson = parse(spec, inputSpec);
+                    var rawJson = parse(ifaceCmd, inputIface);
                     System.out.print(rawJson);
                 } catch (RuntimeException ex) {
                     throw ex;
@@ -214,12 +214,12 @@ public class FutoInCLI implements Runnable {
 
             /**
              * Common loading and validation logic
-             * @param spec Spec command instance
+             * @param ifaceCmd IfaceCmd command instance
              * @param inputFile FIle to read JSON spec from
              * @return raw JSON
              * @throws IOException on I/O error
              */
-            static String parse(Spec spec, Path inputFile) throws IOException {
+            static String parse(IfaceCmd ifaceCmd, Path inputFile) throws IOException {
                 byte[] data;
 
                 if (inputFile.toString().equals("-")) {
@@ -229,7 +229,7 @@ public class FutoInCLI implements Runnable {
                 }
 
                 var rawJson = new String(data, StandardCharsets.UTF_8);
-                var parser = spec.specToolArgs.specParser();
+                var parser = ifaceCmd.specToolArgs.specParser();
                 var iface = parser.parse(rawJson, FutoInCLI::handleErrors).get();
 
                 parser.checkBackwardCompat(iface, FutoInCLI::handleErrors);
@@ -241,22 +241,22 @@ public class FutoInCLI implements Runnable {
         /**
          * "compile" sub-command
          */
-        @Command(description = "compile spec from raw json file", mixinStandardHelpOptions = true)
+        @Command(description = "compile iface from raw json file", mixinStandardHelpOptions = true)
         static class Compile implements Runnable {
             /** Parent */
             @ParentCommand
-            Spec spec;
+            IfaceCmd ifaceCmd;
 
-            /** input spec file */
-            @Parameters(paramLabel = "INPUT", arity = "1", description = "Raw JSON spec file or '-' for stdin")
-            Path inputSpec;
+            /** input iface file */
+            @Parameters(paramLabel = "INPUT", arity = "1", description = "Raw JSON iface file or '-' for stdin")
+            Path inputIface;
 
-            /** input spec file */
+            /** output iface file */
             @Parameters(
                     paramLabel = "OUTPUT",
                     arity = "1",
-                    description = "Validated output JSON spec file or '-' for stdout")
-            Path ouputSpec;
+                    description = "Validated output JSON iface file or '-' for stdout")
+            Path ouputIface;
 
             /** C-tor */
             Compile() {}
@@ -267,12 +267,12 @@ public class FutoInCLI implements Runnable {
             @Override
             public void run() {
                 try {
-                    var dump = Parse.parse(spec, inputSpec);
+                    var dump = Parse.parse(ifaceCmd, inputIface);
 
-                    if (ouputSpec.toString().equals("-")) {
+                    if (ouputIface.toString().equals("-")) {
                         System.out.print(dump);
                     } else {
-                        Files.writeString(ouputSpec, dump);
+                        Files.writeString(ouputIface, dump);
                     }
                 } catch (RuntimeException ex) {
                     throw ex;
@@ -316,7 +316,7 @@ public class FutoInCLI implements Runnable {
         /**
          * "compile" sub-command
          */
-        @Command(description = "compile action from raw", mixinStandardHelpOptions = true)
+        @Command(description = "compile action from spec files", mixinStandardHelpOptions = true)
         static class Compile implements Runnable {
             /** Parent */
             @ParentCommand
@@ -393,11 +393,11 @@ public class FutoInCLI implements Runnable {
     public static void main(String[] args) {
         CommandLine cli = new CommandLine(new FutoInCLI())
                 .addSubcommand(
-                        "spec",
-                        new CommandLine(new Spec())
-                                .addSubcommand("load", new Spec.Load())
-                                .addSubcommand("parse", new Spec.Parse())
-                                .addSubcommand("compile", new Spec.Compile()))
+                        "iface",
+                        new CommandLine(new IfaceCmd())
+                                .addSubcommand("load", new IfaceCmd.Load())
+                                .addSubcommand("parse", new IfaceCmd.Parse())
+                                .addSubcommand("compile", new IfaceCmd.Compile()))
                 .addSubcommand(
                         "repo",
                         new CommandLine(new Repo())
