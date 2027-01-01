@@ -19,31 +19,29 @@ package org.futoin.ri.spectools;
 
 import com.networknt.schema.SchemaRegistry;
 import com.networknt.schema.SpecificationVersion;
-import gg.jte.CodeResolver;
-import gg.jte.ContentType;
-import gg.jte.TemplateEngine;
-import gg.jte.output.StringOutput;
-import gg.jte.resolve.DirectoryCodeResolver;
-import gg.jte.resolve.ResourceCodeResolver;
 import java.io.CharArrayWriter;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.nio.file.SimpleFileVisitor;
-import java.nio.file.attribute.BasicFileAttributes;
 import java.text.MessageFormat;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
 import org.commonmark.parser.Parser;
 import org.commonmark.renderer.html.HtmlRenderer;
+import org.thymeleaf.TemplateEngine;
+import org.thymeleaf.TemplateSpec;
+import org.thymeleaf.context.Context;
+import org.thymeleaf.templatemode.TemplateMode;
+import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
+import org.thymeleaf.templateresolver.FileTemplateResolver;
 import tools.jackson.core.StreamReadFeature;
 import tools.jackson.core.StreamWriteFeature;
 import tools.jackson.core.json.JsonFactory;
@@ -98,17 +96,20 @@ public final class RepoCompilerRI implements AutoCloseable {
     /** Placeholder for the current spec version auto-replace */
     private static final String VER_PLACEHOLDER = "{ver}";
 
+    /** Path to bundled template resources in the JAR */
+    private static final String SPECTOOLS_RESOURCE_PATH = "org/futoin/ri/spectools/tpl/";
+
     /** Template folder for overrides */
     private static final String TPL_DIR = "tpl";
 
     /** HTML template for spec rendering */
-    private static final String SPEC_TPL = "spec.jte";
+    private static final TemplateSpec SPEC_TPL = new TemplateSpec("spec.html", TemplateMode.HTML);
 
     /** HTML template for defailt sub-tree preview index rendering */
-    private static final String INDEX_TPL = "index.jte";
+    private static final TemplateSpec INDEX_TPL = new TemplateSpec("index.html", TemplateMode.HTML);
 
     /** HTML template for default main index rendering */
-    private static final String MAIN_TPL = "main.jte";
+    private static final TemplateSpec MAIN_TPL = new TemplateSpec("main.html", TemplateMode.HTML);
 
     /** Repository root path */
     private Path repoRoot;
@@ -142,11 +143,8 @@ public final class RepoCompilerRI implements AutoCloseable {
     /** YAML mapper */
     private final YAMLMapper yamlMapper = new YAMLMapper(new YAMLAnchorReplayingFactory());
 
-    /** A temporary folder for JTE compiled classes */
-    private final Path jteTmpClassesPath;
-
     /** HTML rendering engine */
-    private final TemplateEngine tplEngine;
+    private final TemplateEngine tplEngine = new TemplateEngine();
 
     /** list of rendered files under sub-tree */
     private List<IndexItem> subTreeList = null;
@@ -163,58 +161,32 @@ public final class RepoCompilerRI implements AutoCloseable {
         specTool.addSpecDir(repoRoot.toUri());
 
         var repoTplDir = repoRoot.resolve(TPL_DIR);
-        CodeResolver resolver;
-        String tplLocation;
 
         if (Files.isDirectory(repoTplDir)) {
-            resolver = new DirectoryCodeResolver(repoTplDir);
-            tplLocation = repoTplDir.toString();
-            LOGGER.fine(String.format("Using repo template folder: '%s'", tplLocation));
-        } else {
+            var resolver = new FileTemplateResolver();
+            resolver.setPrefix(repoTplDir.toString() + "/");
+            resolver.setTemplateMode(TemplateMode.HTML);
+            resolver.setOrder(1);
+
+            LOGGER.fine(String.format("Using repo template folder: '%s'", repoTplDir));
+
+            tplEngine.addTemplateResolver(resolver);
+        }
+
+        {
             var cl = getClass().getClassLoader();
-            resolver = new ResourceCodeResolver("org/futoin/ri/spectools/tpl", cl);
-            tplLocation = String.format("loader of '%s'", getClass());
-            LOGGER.fine(String.format("Using %s", tplLocation));
-        }
+            var resolver = new ClassLoaderTemplateResolver(cl);
+            resolver.setPrefix(SPECTOOLS_RESOURCE_PATH);
+            resolver.setTemplateMode(TemplateMode.HTML);
+            resolver.setOrder(2);
 
-        for (var t : List.of(SPEC_TPL, INDEX_TPL, MAIN_TPL)) {
-            if (!resolver.exists(t)) {
-                var errMsg = String.format("Template '%s' is not available at '%s'", t, tplLocation);
-                LOGGER.severe(errMsg);
-                throw new RuntimeException(errMsg);
-            }
-        }
+            LOGGER.fine(String.format("Using class loader of %s", getClass()));
 
-        try {
-            jteTmpClassesPath = Files.createTempDirectory("jte-classes");
-        } catch (Throwable ex) {
-            addException(ex);
-            throw new RuntimeException(ex);
-        }
-        tplEngine = TemplateEngine.create(resolver, jteTmpClassesPath, ContentType.Html);
-    }
-
-    public void close() throws IOException {
-        if (jteTmpClassesPath != null) {
-            Files.walkFileTree(jteTmpClassesPath, new SimpleFileVisitor<Path>() {
-                @Override
-                public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
-                    Files.delete(file);
-                    return FileVisitResult.CONTINUE;
-                }
-
-                @Override
-                public FileVisitResult postVisitDirectory(Path dir, IOException e) throws IOException {
-                    if (e == null) {
-                        Files.delete(dir);
-                        return FileVisitResult.CONTINUE;
-                    } else {
-                        throw e;
-                    }
-                }
-            });
+            tplEngine.addTemplateResolver(resolver);
         }
     }
+
+    public void close() throws IOException {}
 
     /**
      * Prepare the parser for new operation
@@ -271,7 +243,7 @@ public final class RepoCompilerRI implements AutoCloseable {
             msg = ex.toString();
         }
         addError("{0}", msg);
-        // ex.printStackTrace();
+        ex.printStackTrace();
     }
 
     /**
@@ -335,9 +307,7 @@ public final class RepoCompilerRI implements AutoCloseable {
                     var params = new HashMap<String, Object>();
                     params.put("type", subname.equals("draft") ? "Draft" : "Final");
                     params.put("items", subTreeList);
-                    var tplOut = new StringOutput();
-                    tplEngine.render(INDEX_TPL, params, tplOut);
-                    var content = tplOut.toString();
+                    var content = tplEngine.process(INDEX_TPL, new Context(Locale.ROOT, params));
 
                     var previewDir = subpath.resolve("preview");
                     Files.createDirectories(previewDir);
@@ -346,9 +316,7 @@ public final class RepoCompilerRI implements AutoCloseable {
             }
 
             {
-                var tplOut = new StringOutput();
-                tplEngine.render(MAIN_TPL, null, tplOut);
-                var content = tplOut.toString();
+                var content = tplEngine.process(MAIN_TPL, new Context());
 
                 Files.write(repoRoot.resolve("index.html"), content.getBytes(StandardCharsets.UTF_8));
             }
@@ -401,7 +369,7 @@ public final class RepoCompilerRI implements AutoCloseable {
     private void compileSpec(Path specFile) {
         pushContext(repoRoot.relativize(specFile).toString());
 
-        LOGGER.info(String.format("Checking spec: %s", specFile));
+        LOGGER.info(String.format("Compiling spec: %s", specFile));
 
         final var metaDir = specFile.resolveSibling(Paths.get("meta"));
         final var previewDir = specFile.resolveSibling(Paths.get("preview"));
@@ -545,9 +513,7 @@ public final class RepoCompilerRI implements AutoCloseable {
                 params.put("content", content);
                 params.put("specfile", fileName);
                 params.put("type", treeType);
-                var tplOut = new StringOutput();
-                tplEngine.render(SPEC_TPL, params, tplOut);
-                content = tplOut.toString();
+                content = tplEngine.process(SPEC_TPL, new Context(Locale.ROOT, params));
             }
 
             // ---

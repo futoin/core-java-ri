@@ -186,7 +186,7 @@ public final class SpecParserRI implements SpecParser {
         return new ObjectWriteContext.Base() {
             @Override
             public PrettyPrinter getPrettyPrinter() {
-                var indenter = new DefaultIndenter()/*.withIndent("    ")*/;
+                var indenter = new DefaultIndenter();
                 return new DefaultPrettyPrinter().withArrayIndenter(indenter).withObjectIndenter(indenter);
             }
 

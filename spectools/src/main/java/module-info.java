@@ -26,8 +26,7 @@ module org.futoin.ri.spectools {
     requires tools.jackson.dataformat.yaml;
     requires com.networknt.schema;
     requires org.commonmark;
-    requires gg.jte;
-    requires gg.jte.runtime;
+    requires thymeleaf;
     requires java.net.http;
     requires java.logging;
 

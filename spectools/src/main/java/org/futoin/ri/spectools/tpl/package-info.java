@@ -16,7 +16,7 @@
  */
 
 /**
- * An package with no classes to open module access to JTE templates.
+ * An package with no classes to open module access to templates.
  * @hidden
  */
 package org.futoin.ri.spectools.tpl;

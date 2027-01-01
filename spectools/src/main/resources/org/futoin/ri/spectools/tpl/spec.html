@@ -1,13 +1,7 @@
-@import java.util.List
-@import org.futoin.ri.spectools.RepoCompilerRI.IndexItem
-
-@param List<IndexItem> items
-@param String type
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<title>${type} Specs</title>
+<title data-th-text="|${title} — v${version} ${type}|"></title>
 <style>
 * {
     color: inherit;
@@ -45,18 +39,13 @@ nav a {
 </style>
 </head>
 <body>
-<h1> Custom FutoIn Specs Repository </h1>
 <nav>
     <a href="../../final/preview/"> Final Specs </a>
     <a href="../../draft/preview/"> Draft Specs </a>
     <a href="https://futoin.org/docs/ifaces/" target="_blank"> FutoIn Guide </a>
 </nav>
 
-<ul>
-@for(var item : items)
-    <li><a href="./${item.filename()}">${item.title()}</a></li>
-@endfor
-</ul>
+[(${content})]
 
 </body>
 </html>

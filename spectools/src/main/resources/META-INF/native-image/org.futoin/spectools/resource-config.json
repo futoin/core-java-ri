@@ -1,0 +1,12 @@
+{
+    "resources": {
+        "includes": [
+            {
+                "condition": {
+                    "typeReachable": "org.futoin.ri.spectools.RepoCompilerRI"
+                },
+                "pattern": "org/futoin/ri/spectools/tpl/.*"
+            }
+        ]
+    }
+}

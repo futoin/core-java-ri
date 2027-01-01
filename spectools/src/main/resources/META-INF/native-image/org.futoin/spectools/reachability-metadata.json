@@ -1,0 +1,11 @@
+{
+    "reflection": [
+        {
+            "condition": {
+                "typeReached": "org.futoin.ri.spectools.RepoCompilerRI$IndexItem"
+            },
+            "type": "org.futoin.ri.spectools.RepoCompilerRI$IndexItem",
+            "allPublicMethods": true
+        }
+    ]
+}

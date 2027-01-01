@@ -1,12 +1,7 @@
-@param String title
-@param String version
-@param String content
-@param String type
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<title>${title} — v${version} ${type}</title>
+<title data-th-text="|${type} Specs|"></title>
 <style>
 * {
     color: inherit;
@@ -51,7 +46,11 @@ nav a {
     <a href="https://futoin.org/docs/ifaces/" target="_blank"> FutoIn Guide </a>
 </nav>
 
-$unsafe{content}
+<ul>
+    <li data-th-each="item : ${items}">
+        <a data-th-href="@{./{fn}(fn=${item.filename()})}" data-th-text="${item.title()} ?: ${item.filename()}"></a>
+    </li>
+</ul>
 
 </body>
 </html>
